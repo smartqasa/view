@@ -12,6 +12,7 @@ from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .controls import (
+    ADJUSTABLE_VOLUMES,
     SENSOR_TRIGGERS,
     Report,
     is_app_version,
@@ -20,6 +21,91 @@ from .phone import PHONE_READINGS, valid_saved
 from .telemetry import BATTERY, RESTORE_FIELDS
 from .tracking import ACCURACY
 from .transport import request
+
+# Keep entity IDs independent of changes to translated display names, including
+# when an installation first discovers an optional reading after an upgrade.
+OBJECT_ID_BASES = {
+    "brightness": "Brightness",
+    "browser_recovery": "Browser recovery",
+    "check_update": "Check for View updates",
+    "clear_cache": "Clear View cache and reload",
+    "connection_method": "Connection method",
+    "connection_reliability": "Connection reliability",
+    "diag_brightness": "View brightness",
+    "diag_browser_recovery": "Browser recovery",
+    "diag_display_mode": "Display mode",
+    "diag_interactive": "Screen interactive",
+    "diag_keep_awake": "Keep awake",
+    "diag_kiosk_mode": "Kiosk mode active",
+    "diag_kiosk_protection": "Android lockdown",
+    "diag_phone_volume_accessibility": "Accessibility volume",
+    "diag_phone_volume_alarm": "Alarm volume",
+    "diag_phone_volume_assistant": "Assistant volume",
+    "diag_phone_volume_call": "Call volume",
+    "diag_phone_volume_dtmf": "Dial pad volume",
+    "diag_phone_volume_media": "Media volume",
+    "diag_phone_volume_notification": "Notification volume",
+    "diag_phone_volume_ring": "Ringtone volume",
+    "diag_phone_volume_system": "System volume",
+    "diag_screen_content": "Display state",
+    "diag_view_available": "View update available",
+    "diag_view_channel": "View update channel",
+    "diag_view_device_owner": "Device owner",
+    "diag_view_installed": "View installed version",
+    "diag_view_latest": "View latest version",
+    "diag_view_overnight": "View automatic updates",
+    "diag_view_remote_kiosk_protection": "Remote Kiosk Mode",
+    "diag_view_remote_maintenance": "View remote maintenance",
+    "diag_view_remote_updates": "View remote updates",
+    "diag_view_update_status": "View update status",
+    "diag_volume_accessibility": "Accessibility volume",
+    "diag_volume_alarm": "Alarm volume",
+    "diag_volume_assistant": "Assistant volume",
+    "diag_volume_call": "Call volume",
+    "diag_volume_dtmf": "Dtmf volume",
+    "diag_volume_media": "Media volume",
+    "diag_volume_notification": "Notification volume",
+    "diag_volume_ring": "Ring volume",
+    "diag_volume_system": "System volume",
+    "find_phone": "Find my phone at maximum alarm volume",
+    "high_accuracy_reason": "High Accuracy Reason",
+    "keep_awake": "Keep awake",
+    "last_connection_error": "Last connection error",
+    "last_location_update": "Last Location Update",
+    "last_sensor_update": "Last sensor update",
+    "last_successful_notification": "Last successful notification",
+    "last_update_trigger": "Last update trigger",
+    "live_tracking": "Live Tracking",
+    "location_accuracy": "Location Accuracy",
+    "location_source": "Last Location Update Source",
+    "push_connected": "View push channel",
+    "reboot": "Reboot Android device",
+    "request_location": "Request Location",
+    "restart": "Restart View",
+    "screen_content": "View display",
+    "sensor_update_frequency": "Sensor update frequency",
+    "stop_ring": "Stop ringing",
+    "test_notification": "Test notification",
+    "tracking_duration": "Live Tracking Duration",
+    "update_sensors_now": "Update sensors now",
+    "update_view": "View app",
+    "view_channel": "View release channel",
+    "view_overnight": "Automatic updates",
+    "volume_accessibility": "Accessibility volume",
+    "volume_alarm": "Alarm volume",
+    "volume_call": "Call volume",
+    "volume_dtmf": "Dial pad volume",
+    "volume_media": "Media volume",
+    "volume_notification": "Notification volume",
+    "volume_ring": "Ringtone volume",
+    "volume_system": "System volume",
+}
+# The controls already display these values. Keep the sensors active for
+# automations and diagnostics, with visibility still editable in Home Assistant.
+MIRRORED_READINGS = ADJUSTABLE_VOLUMES | {
+    "brightness", "browser_recovery", "keep_awake", "screen_content",
+    "view_channel", "view_overnight",
+}
 
 
 class ViewEntity(Entity):
@@ -47,6 +133,8 @@ class ViewEntity(Entity):
         self._attr_unique_id = f"{row.unique_id}_{key}"
         self._attr_translation_key = key
         reading = key.removeprefix("diag_")
+        if key.startswith("diag_") and reading in MIRRORED_READINGS and report.kiosk:
+            self._attr_entity_registry_visible_default = False
         if reading in PHONE_READINGS:
             # Let HA display all choices under its collapsed list of disabled sensors.
             self._attr_entity_registry_enabled_default = (
@@ -56,6 +144,10 @@ class ViewEntity(Entity):
             )
         if key == "diag_interactive" and row.data.get("phone_personal"):
             self._attr_translation_key = "diag_phone_interactive"
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return OBJECT_ID_BASES.get(self.translation_key) or super().suggested_object_id
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

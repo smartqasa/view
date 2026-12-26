@@ -87,7 +87,8 @@ async def test_phone_and_play_kiosk_permissions_are_independent_of_managed(lab):
     assert (await tablet.send("report", status=None, permissions=OFF))["success"]
     assert (await phone.send("report", status=None))["success"]
     await settle(lab.hass)
-    for key in ("find_phone", "restart", "capture_dashboard"):
+    assert tablet.state("find_phone") is None
+    for key in ("restart", "capture_dashboard"):
         assert tablet.state(key).state == "unavailable"
     assert phone.state("find_phone").state == "unavailable"
     assert (await phone.send("report", permissions={"finder": True, "reboot": False}))["success"]
@@ -96,7 +97,7 @@ async def test_phone_and_play_kiosk_permissions_are_independent_of_managed(lab):
     assert await phone.receipt() == {"message": "view_find_phone"}
     assert (await phone.send("report", permissions=OFF))["success"]
     await settle(lab.hass)
-    assert phone.state("stop_ring").state == "unavailable"
+    assert phone.state("stop_ring") is None
     await phone.call("notify", "send_message", message="view_find_phone")
     assert (await phone.receipt("notification"))["message"] == "view_find_phone"
     await silent(tablet)
@@ -135,7 +136,8 @@ async def test_grants_only_on_active_socket_and_current_status(lab):
     await settle(lab.hass)
     await client.subscribe(permissions=OFF)
     await client.report(**ADMIN)
-    assert client.state("reboot").state == client.state("find_phone").state == "unavailable"
+    assert client.state("reboot").state == "unavailable"
+    assert client.state("find_phone") is None
     await silent(client)
 
 
@@ -211,7 +213,10 @@ async def test_revocation_expiry_and_failed_reports_cancel_deliveries(lab):
             assert result["error"]["code"] == "invalid_report"
         assert not channel.pending
         await settle(lab.hass)
-        assert client.state(key).state == "unavailable"
+        if losing_access == {"permissions": OFF}:
+            assert client.state(key) is None
+        else:
+            assert client.state(key).state == "unavailable"
         assert not (await client.send("confirm", confirm_id=receipt))["success"]
         assert (await client.send("report", permissions=ON, status=status(**ADMIN)))["success"]
         await settle(lab.hass)
@@ -224,7 +229,7 @@ async def test_revocation_expiry_and_failed_reports_cancel_deliveries(lab):
     assert (await client.send("report", permissions=OFF, status=status(**ADMIN)))["success"]
     await settle(lab.hass)
     assert client.state("restart").state != "unavailable"
-    assert client.state("find_phone").state == client.state("reboot").state == "unavailable"
+    assert client.state("find_phone") is None and client.state("reboot").state == "unavailable"
     assert (await client.send("report", permissions=ON))["success"]
     assert not (await client.send("confirm", confirm_id=old))["success"]
     lab.view.runtime_data.batches[client.install].last -= timedelta(minutes=8)

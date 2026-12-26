@@ -708,9 +708,9 @@ async def test_native_device_controls_in_browser(tablet, unused_tcp_port, monkey
                 readings.update(screen_content=content)
                 await tablet.report(**readings)
                 await page.get_by_role(
-                    "button", name=f"View display {content}", exact=True
+                    "button", name=f"Display · Content {content}", exact=True
                 ).wait_for()
-            updates = page.get_by_role("switch", name=re.compile("Automatic updates"))
+            updates = page.get_by_role("switch", name=re.compile("Updates · Automatic"))
             await playwright.expect(updates).not_to_be_checked()
             item = page.get_by_role("listitem").filter(has_text="Restart View")
             await item.get_by_role("button", name="Press", exact=True).click()

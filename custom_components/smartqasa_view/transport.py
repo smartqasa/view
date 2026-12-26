@@ -501,6 +501,8 @@ def open_session(hass, connection, msg):
             old.close("replaced")
         fleet.channels[install] = session
     fleet.sessions[connection] = session
+    if session.subscribed:
+        fleet.sync_optional(session, msg)
     connection.subscriptions[msg["id"]] = session.close
     connection.send_result(
         msg["id"],

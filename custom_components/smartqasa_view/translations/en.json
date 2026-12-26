@@ -82,66 +82,66 @@
   "entity": {
     "number": {
       "tracking_duration": {
-        "name": "Live Tracking Duration"
+        "name": "Location · Tracking duration"
       },
       "brightness": {
-        "name": "Brightness"
+        "name": "Display · Brightness"
       },
       "volume_media": {
-        "name": "Media volume"
+        "name": "Volume · Media"
       },
       "volume_alarm": {
-        "name": "Alarm volume"
+        "name": "Volume · Alarm"
       },
       "volume_notification": {
-        "name": "Notification volume"
+        "name": "Volume · Notifications"
       },
       "volume_ring": {
-        "name": "Ringtone volume"
+        "name": "Volume · Ringtone"
       },
       "volume_system": {
-        "name": "System volume"
+        "name": "Volume · System"
       },
       "volume_call": {
-        "name": "Call volume"
+        "name": "Volume · Call"
       },
       "volume_dtmf": {
-        "name": "Dial pad volume"
+        "name": "Volume · Dial pad"
       },
       "volume_accessibility": {
-        "name": "Accessibility volume"
+        "name": "Volume · Accessibility"
       }
     },
     "button": {
       "update_sensors_now": {
-        "name": "Update sensors now"
+        "name": "Sensors · Update now"
       },
       "request_location": {
-        "name": "Request Location"
+        "name": "Location · Request update"
       },
       "capture_dashboard": {
         "name": "Screen capture"
       },
       "restart": {
-        "name": "Restart View"
+        "name": "Maintenance · Restart View"
       },
       "clear_cache": {
-        "name": "Clear View cache and reload"
+        "name": "Maintenance · Clear cache and reload"
       },
       "reboot": {
-        "name": "Reboot Android device"
+        "name": "Maintenance · Reboot Android"
       },
       "check_update": {
-        "name": "Check for View updates"
+        "name": "Updates · Check now"
       },
       "find_phone": {
-        "name": "Find my phone at maximum alarm volume"
+        "name": "Finder · Ring at maximum volume"
       },
       "stop_ring": {
-        "name": "Stop ringing"
+        "name": "Finder · Stop ringing"
       },
       "test_notification": {
-        "name": "Test notification"
+        "name": "Notifications · Send test"
       }
     },
     "image": {
@@ -151,35 +151,35 @@
     },
     "select": {
       "sensor_update_frequency": {
-        "name": "Sensor update frequency"
+        "name": "Sensors · Update frequency"
       },
       "screen_content": {
-        "name": "View display"
+        "name": "Display · Content"
       },
       "view_channel": {
-        "name": "View release channel"
+        "name": "Updates · Release channel"
       }
     },
     "switch": {
       "live_tracking": {
-        "name": "Live Tracking"
+        "name": "Location · Live tracking"
       },
       "kiosk_protection": {
         "name": "Kiosk Mode"
       },
       "keep_awake": {
-        "name": "Keep awake"
+        "name": "Display · Keep awake"
       },
       "browser_recovery": {
-        "name": "Browser recovery"
+        "name": "Display · Browser recovery"
       },
       "view_overnight": {
-        "name": "Automatic updates"
+        "name": "Updates · Automatic"
       }
     },
     "update": {
       "update_view": {
-        "name": "View app"
+        "name": "Updates · View app"
       }
     },
     "binary_sensor": {
@@ -241,22 +241,22 @@
         "name": "Work profile"
       },
       "diag_kiosk_mode": {
-        "name": "Kiosk mode active"
+        "name": "Kiosk · Mode active"
       },
       "diag_view_device_owner": {
-        "name": "Device owner"
+        "name": "Kiosk · Device owner"
       },
       "diag_kiosk_protection": {
-        "name": "Android lockdown"
+        "name": "Kiosk · Android lockdown"
       },
       "diag_view_remote_kiosk_protection": {
-        "name": "Remote Kiosk Mode"
+        "name": "Kiosk · Remote access"
       },
       "push_connected": {
-        "name": "View push channel"
+        "name": "Connection · Push channel"
       },
       "diag_browser_recovery": {
-        "name": "Browser recovery"
+        "name": "Display · Browser recovery"
       },
       "diag_charging": {
         "name": "Charging"
@@ -265,10 +265,10 @@
         "name": "Screen capture allowed"
       },
       "diag_interactive": {
-        "name": "Screen interactive"
+        "name": "Display · Interactive"
       },
       "diag_keep_awake": {
-        "name": "Keep awake"
+        "name": "Display · Keep awake"
       },
       "diag_phone_brightness_auto": {
         "name": "Adaptive brightness"
@@ -292,16 +292,16 @@
         "name": "Wi-Fi enabled"
       },
       "diag_view_available": {
-        "name": "View update available"
+        "name": "Updates · Available"
       },
       "diag_view_overnight": {
-        "name": "View automatic updates"
+        "name": "Updates · Automatic"
       },
       "diag_view_remote_maintenance": {
-        "name": "View remote maintenance"
+        "name": "Maintenance · Remote access"
       },
       "diag_view_remote_updates": {
-        "name": "View remote updates"
+        "name": "Updates · Remote access"
       },
       "background_operation_restricted": {
         "name": "Background operation restricted"
@@ -309,10 +309,10 @@
     },
     "sensor": {
       "last_sensor_update": {
-        "name": "Last sensor update"
+        "name": "Sensors · Last update"
       },
       "last_update_trigger": {
-        "name": "Last update trigger",
+        "name": "Sensors · Last trigger",
         "state": {
           "startup": "Startup",
           "periodic": "Scheduled update",
@@ -329,16 +329,16 @@
         }
       },
       "high_accuracy_reason": {
-        "name": "High Accuracy Reason"
+        "name": "Location · High accuracy reason"
       },
       "location_accuracy": {
-        "name": "Location Accuracy"
+        "name": "Location · Accuracy"
       },
       "last_location_update": {
-        "name": "Last Location Update"
+        "name": "Location · Last update"
       },
       "location_source": {
-        "name": "Last Location Update Source"
+        "name": "Location · Source"
       },
       "diag_phone_high_accuracy_update_interval": {
         "name": "High accuracy update interval"
@@ -638,13 +638,13 @@
         "name": "Total data sent"
       },
       "diag_phone_volume_accessibility": {
-        "name": "Accessibility volume"
+        "name": "Volume · Accessibility"
       },
       "diag_phone_volume_assistant": {
-        "name": "Assistant volume"
+        "name": "Volume · Assistant"
       },
       "diag_phone_volume_dtmf": {
-        "name": "Dial pad volume"
+        "name": "Volume · Dial pad"
       },
       "diag_phone_wifi_bssid": {
         "name": "Wi-Fi BSSID"
@@ -659,10 +659,10 @@
         "name": "Battery level"
       },
       "diag_brightness": {
-        "name": "View brightness"
+        "name": "Display · Brightness"
       },
       "diag_display_mode": {
-        "name": "Display mode"
+        "name": "Display · Mode"
       },
       "diag_last_check_in": {
         "name": "Last check-in"
@@ -704,22 +704,22 @@
         "name": "Screen timeout"
       },
       "diag_phone_volume_alarm": {
-        "name": "Alarm volume"
+        "name": "Volume · Alarm"
       },
       "diag_phone_volume_call": {
-        "name": "Call volume"
+        "name": "Volume · Call"
       },
       "diag_phone_volume_media": {
-        "name": "Media volume"
+        "name": "Volume · Media"
       },
       "diag_phone_volume_notification": {
-        "name": "Notification volume"
+        "name": "Volume · Notifications"
       },
       "diag_phone_volume_ring": {
-        "name": "Ringtone volume"
+        "name": "Volume · Ringtone"
       },
       "diag_phone_volume_system": {
-        "name": "System volume"
+        "name": "Volume · System"
       },
       "diag_phone_wifi_frequency": {
         "name": "Wi-Fi frequency"
@@ -731,49 +731,49 @@
         "name": "Wi-Fi signal strength"
       },
       "diag_screen_content": {
-        "name": "Display state"
+        "name": "Display · Content"
       },
       "diag_view_channel": {
-        "name": "View update channel"
+        "name": "Updates · Release channel"
       },
       "diag_view_installed": {
-        "name": "View installed version"
+        "name": "Updates · Installed version"
       },
       "diag_view_latest": {
-        "name": "View latest version"
+        "name": "Updates · Latest version"
       },
       "diag_view_update_status": {
-        "name": "View update status"
+        "name": "Updates · Status"
       },
       "diag_volume_accessibility": {
-        "name": "Accessibility volume"
+        "name": "Volume · Accessibility"
       },
       "diag_volume_alarm": {
-        "name": "Alarm volume"
+        "name": "Volume · Alarm"
       },
       "diag_volume_assistant": {
-        "name": "Assistant volume"
+        "name": "Volume · Assistant"
       },
       "diag_volume_call": {
-        "name": "Call volume"
+        "name": "Volume · Call"
       },
       "diag_volume_dtmf": {
-        "name": "Dtmf volume"
+        "name": "Volume · Dial pad"
       },
       "diag_volume_media": {
-        "name": "Media volume"
+        "name": "Volume · Media"
       },
       "diag_volume_notification": {
-        "name": "Notification volume"
+        "name": "Volume · Notifications"
       },
       "diag_volume_ring": {
-        "name": "Ring volume"
+        "name": "Volume · Ringtone"
       },
       "diag_volume_system": {
-        "name": "System volume"
+        "name": "Volume · System"
       },
       "connection_method": {
-        "name": "Connection method",
+        "name": "Connection · Method",
         "state": {
           "internal": "Internal",
           "external": "External",
@@ -781,13 +781,13 @@
         }
       },
       "connection_reliability": {
-        "name": "Connection reliability"
+        "name": "Connection · Reliability"
       },
       "last_successful_notification": {
-        "name": "Last successful notification"
+        "name": "Notifications · Last successful delivery"
       },
       "last_connection_error": {
-        "name": "Last connection error",
+        "name": "Connection · Last error",
         "state": {
           "none": "No error",
           "offline": "Offline",

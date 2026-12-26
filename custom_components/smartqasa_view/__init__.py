@@ -36,6 +36,7 @@ from .controls import (
     Report,
     is_app_version,
 )
+from .entity import MIRRORED_READINGS
 from .notification_receipts import (
     Notifications,
     notification_action,
@@ -71,6 +72,7 @@ PLATFORMS = (
 )
 
 
+RETIRED_ENTITIES = {"volume_assistant", "saver_minutes", "diag_saver_minutes"}
 OPTIONAL_ENTITIES = {"find_phone": "button", "stop_ring": "button", "tracker": "device_tracker"}
 
 
@@ -293,9 +295,36 @@ class Fleet:
             if not self.native(row):
                 continue
             self.batches[row.unique_id] = Batch.from_registration(row.data)
-            if not self.device(row):
+            if device := self.device(row):
+                self._group_readings(row, device)
+            else:
                 self._create(row)
         self._refresh()
+
+    def _group_readings(self, row, device):
+        """Hide untouched mirrors on first grouping. Keep their state and history active."""
+        if row.data.get("phone_personal"):
+            return
+        registry = er.async_get(self.hass)
+        entries = {
+            item.unique_id.removeprefix(f"{row.unique_id}_"): item
+            for item in er.async_entries_for_device(registry, device.id)
+            if item.config_entry_id == self.entry.entry_id
+            and item.config_subentry_id == row.subentry_id
+            and item.platform == DOMAIN
+        }
+        for key in MIRRORED_READINGS & entries.keys():
+            item = entries.get(f"diag_{key}")
+            # Grouped labels differ from their stable object ID bases. A user
+            # who subsequently unhides a reading keeps that choice on reload.
+            if (
+                item and not entries[key].hidden
+                and item.original_name == item.object_id_base
+                and stock_entity(item, row, device.id)
+            ):
+                registry.async_update_entity(
+                    item.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION
+                )
 
     @callback
     def _entry_changed(self, change, entry):
@@ -785,6 +814,7 @@ class Fleet:
                 self.hass.config_entries.async_update_subentry(
                     self.entry, row, data=data
                 )
+        self.sync_optional(session, msg)
         if refresh:
             # Even a second report in this loop turn cannot undo revocation.
             self._invalidate(
@@ -860,6 +890,37 @@ class Fleet:
                 and stock_entity(item, row, device_id, phone_diagnostic=True)
             ):
                 registry.async_update_entity(eid, disabled_by=disabled)
+
+    def sync_optional(self, session, msg):
+        """Follow explicit choices only. Missing data and expired grants are not opt-outs."""
+        choices = {}
+        if isinstance(grants := msg.get("permissions"), dict):
+            choices.update(dict.fromkeys(FINDER, grants["finder"]))
+        if msg.get("location") is not None:
+            choices["tracker"] = True
+        elif tracking.FEATURE in msg and msg[tracking.FEATURE]["mode"] == "off":
+            choices["tracker"] = False
+
+        registry = er.async_get(self.hass)
+        disabled = er.RegistryEntryDisabler.INTEGRATION
+        for key, enabled in choices.items():
+            uid = f"{session.install_id}_{key}"
+            eid = registry.async_get_entity_id(OPTIONAL_ENTITIES[key], DOMAIN, uid)
+            item = registry.async_get(eid) if eid else None
+            if (
+                not item
+                or item.config_entry_id != self.entry.entry_id
+                or item.config_subentry_id != session.row_id
+                or item.device_id != session.device_id
+            ):
+                continue
+            if not enabled and not item.disabled:
+                registry.async_update_entity(eid, disabled_by=disabled)
+            elif enabled and item.disabled_by is disabled:
+                registry.async_update_entity(eid, disabled_by=None)
+                # Attach immediately, before Home Assistant's coalesced reload.
+                self.entities.pop(uid, None)
+                self._by_install.pop(session.install_id, None)
 
     def _first_use(self, row, report, keys):
         """Delay optional entity creation, preserving all existing IDs even when offline."""
@@ -1003,5 +1064,12 @@ class Fleet:
             # Unsupported registrations stay inert. Their registry preferences
             # belong to the user and must survive until the registration is removed.
             row = self.entry.subentries.get(item.config_subentry_id)
+            if row and item.unique_id.removeprefix(f"{row.unique_id}_") in RETIRED_ENTITIES:
+                # Retain native IDs, custom names and user opt-outs, with no active entity.
+                if not item.disabled:
+                    registry.async_update_entity(
+                        item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
+                    )
+                continue
             if row is None or self.native(row):
                 registry.async_remove(item.entity_id)

@@ -3,8 +3,9 @@
 import asyncio
 
 import pytest
-from conftest import settle
+from conftest import DOMAIN, settle
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 pytestmark = pytest.mark.asyncio
@@ -63,7 +64,8 @@ async def test_optional_first_use_and_no_churn(lab):
     await tablet.subscribe(permissions=OFF)
     await send(tablet, location=None)
     assert tablet.entities() == ids
-    assert tablet.state("find_phone").state == tablet.state("tracker").state == "unavailable"
+    assert tablet.state("find_phone") is tablet.state("stop_ring") is None
+    assert tablet.state("tracker").state == "unavailable"
     assert not tablet.row.data.get("folded_optional")
 
 
@@ -106,3 +108,123 @@ async def test_timer_is_never_advertised_or_accepted(lab):
     status = {**DISPLAY, "saver_minutes": 5, "last_check_in": dt_util.utcnow().isoformat()}
     assert (await tablet.send("report", status=status))["error"]["code"] == "invalid_report"
     assert not TIMER & tablet.entities().keys()
+
+LOCATION = {
+    "mode": "off", "remote": False, "zones": False, "live": False,
+    "minutes": 30, "interval": 5, "reasons": [],
+}
+
+
+async def test_populated_device_preserves_preferences_and_retires_obsolete_controls(lab):
+    tablet = await lab.register("tablet")
+    await tablet.subscribe(permissions=ON)
+    await send(tablet, permissions=ON, location=fix())
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    device = tablet.device.id
+    row = tablet.row.subentry_id
+    registry.async_update_entity(ids["find_phone"], name="Find the tablet")
+    registry.async_update_entity(ids["stop_ring"], disabled_by=er.RegistryEntryDisabler.USER)
+    registry.async_update_entity(ids["tracker"], new_entity_id="device_tracker.study")
+    await settle(lab.hass)
+    assert await lab.hass.config_entries.async_unload(lab.view.entry_id)
+    registry.async_update_entity(
+        ids["diag_brightness"], original_name="View brightness", hidden_by=None
+    )
+    registry.async_update_entity(
+        ids["diag_keep_awake"], original_name="Keep awake", hidden_by=None, name="Nighttime"
+    )
+    for key, domain in (
+        ("volume_assistant", "number"),
+        ("saver_minutes", "select"),
+        ("diag_saver_minutes", "sensor"),
+    ):
+        registry.async_get_or_create(
+            domain, DOMAIN, f"{tablet.install}_{key}", config_entry=lab.view,
+            config_subentry_id=row, device_id=device, suggested_object_id=f"office_{key}",
+        )
+    ids = tablet.entities()
+    registry.async_update_entity(ids["diag_saver_minutes"], disabled_by=er.RegistryEntryDisabler.USER)
+    registry.async_update_entity(ids[ASSISTANT], name="Custom assistant")
+    original = {k: registry.async_get(eid).id for k, eid in ids.items()}
+    assert await lab.hass.config_entries.async_setup(lab.view.entry_id)
+    await settle(lab.hass)
+    for key in TIMER | {ASSISTANT}:
+        assert registry.async_get(ids[key]).disabled
+        assert tablet.state(key) is None
+        assert f"{tablet.install}_{key}" not in lab.view.runtime_data.entities
+    assert registry.async_get(ids["diag_saver_minutes"]).disabled_by is er.RegistryEntryDisabler.USER
+    assert registry.async_get(ids[ASSISTANT]).name == "Custom assistant"
+    assert registry.async_get(ids["diag_brightness"]).hidden_by is er.RegistryEntryHider.INTEGRATION
+    assert not registry.async_get(ids["diag_keep_awake"]).hidden
+    registry.async_update_entity(ids["diag_brightness"], hidden_by=None)
+    assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
+    await settle(lab.hass)
+    assert not registry.async_get(ids["diag_brightness"]).hidden
+    for key in ("tracker", "find_phone"):
+        assert not registry.async_get(ids[key]).disabled
+    await tablet.subscribe(permissions=OFF)
+    await send(tablet, location=None, location_v1=LOCATION)
+    for key in ("tracker", "find_phone"):
+        assert tablet.state(key) is None
+        assert registry.async_get(ids[key]).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert tablet.state("diag_volume_assistant").state == "33"
+    await tablet.subscribe(permissions=ON)
+    await send(tablet, permissions=ON, location_v1={**LOCATION, "mode": "exact"}, location=fix())
+    assert tablet.state("find_phone").state != "unavailable"
+    assert tablet.state("tracker").attributes["latitude"] == 25.123
+    assert tablet.state("stop_ring") is None
+    assert registry.async_get(ids["stop_ring"]).disabled_by is er.RegistryEntryDisabler.USER
+    assert registry.async_get(ids["find_phone"]).name == "Find the tablet"
+    assert tablet.entities()["tracker"] == "device_tracker.study"
+    assert tablet.device.id == device and tablet.row.subentry_id == row
+    assert original == {k: registry.async_get(eid).id for k, eid in ids.items()}
+
+
+async def test_offline_and_invalid_messages_are_not_withdrawals(lab):
+    tablet = await lab.register("tablet")
+    await tablet.subscribe(permissions=ON)
+    await send(tablet, permissions=ON, location=fix())
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    assert not (await tablet.send("report", permissions=OFF, location={}))["success"]
+    await settle(lab.hass)
+    assert tablet.state("find_phone").state == "unavailable"
+    await tablet.ws.close()
+    await settle(lab.hass)
+    for key in FINDER | {"tracker"}:
+        assert not registry.async_get(ids[key]).disabled
+    assert tablet.entities() == ids
+    await tablet.subscribe(permissions=ON)
+    await send(tablet, permissions=ON, location_v1=LOCATION)
+    assert tablet.state("tracker") is None
+    await send(tablet, permissions=ON, location_v1={**LOCATION, "mode": "zones"},
+               location={"zones": [], "timestamp": dt_util.utcnow().isoformat(), "accuracy": 10})
+    assert tablet.state("tracker").state == "not_home"
+    assert tablet.entities()["tracker"] == ids["tracker"]
+
+
+async def test_grouped_labels_keep_object_ids_and_active_diagnostics(lab):
+    tablet = await lab.register("tablet")
+    await tablet.subscribe(permissions=ON)
+    await send(tablet, {**DISPLAY, "volume_media": 65, "volume_notification": 24,
+                       "view_remote_maintenance": True, "view_remote_updates": True,
+                       "view_channel": "Beta", "view_overnight": True}, ON)
+    registry = er.async_get(lab.hass)
+    for key, label, entity_id in (
+        ("volume_media", "Volume · Media", "number.office_media_volume"),
+        ("volume_notification", "Volume · Notifications", "number.office_notification_volume"),
+        ("diag_volume_assistant", "Volume · Assistant", "sensor.office_assistant_volume"),
+        ("view_overnight", "Updates · Automatic", "switch.office_automatic_updates"),
+        ("view_channel", "Updates · Release channel", "select.office_view_release_channel"),
+        ("restart", "Maintenance · Restart View", "button.office_restart_view"),
+    ):
+        assert tablet.entities()[key] == entity_id
+        assert registry.async_get(entity_id).original_name == label
+    assert registry.async_get(tablet.entities()["diag_volume_media"]).hidden
+    assert not registry.async_get(tablet.entities()["diag_volume_assistant"]).hidden
+    assert tablet.state("diag_volume_media").state == "65"
+    registry.async_update_entity(tablet.entities()["volume_media"], name="Movie level")
+    assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
+    await settle(lab.hass)
+    assert registry.async_get("number.office_media_volume").name == "Movie level"

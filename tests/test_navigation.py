@@ -115,11 +115,11 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                             await asyncio.wait_for(other.ws.receive_json(), 0.08)
                     # Click real native Press controls against the simulator only.
                     for label, command in (
-                        ("Restart View", "restart"),
-                        ("Clear View cache and reload", "clear_cache"),
-                        ("Reboot Android device", "reboot"),
-                        ("Find my phone at maximum alarm volume", "find_phone"),
-                        ("Stop ringing", "stop_ring"),
+                        ("Maintenance · Restart View", "restart"),
+                        ("Maintenance · Clear cache and reload", "clear_cache"),
+                        ("Maintenance · Reboot Android", "reboot"),
+                        ("Finder · Ring at maximum volume", "find_phone"),
+                        ("Finder · Stop ringing", "stop_ring"),
                     ):
                         item = page.get_by_role("listitem").filter(has_text=label)
                         await item.get_by_role("button", name="Press", exact=True).click()
@@ -216,16 +216,16 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                         for label in (
                             "Wi-Fi signal strength",
                             "Battery state",
-                            "Media volume",
+                            "Volume · Media",
                             "Screen brightness",
                             "Screen interactive at last check-in",
                             "Last check-in",
-                            "View installed version",
+                            "Updates · Installed version",
                         ):
                             await page.get_by_text(label, exact=True).first.wait_for()
                         for label in (
                             "Screen capture",
-                            "View remote maintenance",
+                            "Maintenance · Remote access",
                             "Unavailable",
                         ):
                             await playwright.expect(
@@ -239,9 +239,9 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                     await firmware("0.1.0-internal.4")
                     await playwright.expect(control).to_have_count(0)
                     await playwright.expect(
-                        page.get_by_text("Restart View", exact=True)
+                        page.get_by_text("Maintenance · Restart View", exact=True)
                     ).to_have_count(0)
-                    await page.get_by_text("Stop ringing", exact=True).first.wait_for()
+                    await page.get_by_text("Finder · Stop ringing", exact=True).first.wait_for()
                 else:
                     await firmware("0.1.0-beta.11")
                 await page.go_back()

@@ -75,9 +75,13 @@ PLATFORMS = (
 RETIRED_ENTITIES = {"volume_assistant", "saver_minutes", "diag_saver_minutes"}
 OPTIONAL_ENTITIES = {"find_phone": "button", "stop_ring": "button", "tracker": "device_tracker"}
 
+TABLET_OPTIONAL = tracking.ENTITIES | {
+    "tracker", IMAGE, "last_successful_notification", "last_connection_error",
+}
 
-def _default_phone_options(item):
-    """Only exact defaults Core writes automatically on these phone readings."""
+
+def _default_options(item, phone_diagnostic):
+    """Accept only Core's exact exposure defaults and the phone sensor's own precision."""
     for domain, settings in item.options.items():
         if (
             domain in {"conversation", "cloud.alexa", "cloud.google_assistant"}
@@ -85,7 +89,10 @@ def _default_phone_options(item):
             and settings.get("should_expose") is False
         ):
             continue
-        if domain == "sensor" and item.domain == "sensor" and len(settings) == 1:
+        if (
+            phone_diagnostic and domain == "sensor" and item.domain == "sensor"
+            and len(settings) == 1
+        ):
             value = settings.get("suggested_display_precision")
             name = (item.translation_key or "").removeprefix("diag_")
             if type(value) is int and value == phone.default_precision(name):
@@ -110,9 +117,7 @@ def stock_entity(item, row, device_id, *, phone_diagnostic=False):
             or any(isinstance(alias, str) for alias in item.aliases)
             or item.labels
             or item.categories
-            or (
-                item.options and not (phone_diagnostic and _default_phone_options(item))
-            )
+            or (item.options and not _default_options(item, phone_diagnostic))
             or item.device_class
         )
     )
@@ -315,16 +320,55 @@ class Fleet:
         }
         for key in MIRRORED_READINGS & entries.keys():
             item = entries.get(f"diag_{key}")
-            # Grouped labels differ from their stable object ID bases. A user
-            # who subsequently unhides a reading keeps that choice on reload.
+            # Already grouped rows with Core's default exposure options used
+            # to be skipped. Respect any custom options or explicit unhide.
             if (
-                item and not entries[key].hidden
-                and item.original_name == item.object_id_base
+                item and not entries[key].hidden and not entries[key].disabled
+                and (item.original_name == item.object_id_base or item.options)
                 and stock_entity(item, row, device.id)
             ):
                 registry.async_update_entity(
                     item.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION
                 )
+
+    def _empty_optional(self, entity):
+        """Decide only presentation. Keep actual readings, grants and services intact."""
+        row = self.entry.subentries.get(entity.row_id)
+        if not row or row.data.get("phone_personal") is not False:
+            return None
+        if entity.key in tracking.COMMANDS and not entity.report.connected:
+            # A disconnected tablet did not withdraw a previously granted control.
+            return None
+        if entity.key == "last_connection_error":
+            # "unavailable" is itself a valid Android error code.
+            return entity.native_value in (None, "none")
+        if entity.key == "high_accuracy_reason" and entity.report.tracking_state.get("mode") == "off":
+            return True
+        return not entity.available
+
+    def sync_visibility(self, entity):
+        if entity.key not in TABLET_OPTIONAL or not entity._registered:
+            return
+        hidden = self._empty_optional(entity)
+        if hidden is None:
+            return
+        registry = er.async_get(self.hass)
+        item = registry.async_get(entity.entity_id)
+        if (
+            not item or item.id != entity.registry_entry.id
+            or item.hidden == hidden or item.disabled
+        ):
+            return
+        if hidden:
+            row = self.entry.subentries[entity.row_id]
+            if stock_entity(
+                item, row, entity.device_id, phone_diagnostic=entity.key.startswith("diag_")
+            ):
+                registry.async_update_entity(
+                    item.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION
+                )
+        elif item.hidden_by is er.RegistryEntryHider.INTEGRATION:
+            registry.async_update_entity(item.entity_id, hidden_by=None)
 
     @callback
     def _entry_changed(self, change, entry):
@@ -338,6 +382,20 @@ class Fleet:
         elif event.data.get("action") == "update":
             item = er.async_get(self.hass).async_get(event.data["entity_id"])
             if item and item.config_entry_id == self.entry.entry_id:
+                if (
+                    event.data["changes"].get("hidden_by") and not item.hidden
+                    and (entity := self.entities.get(item.unique_id))
+                    and (
+                        entity.key.startswith("diag_") and entity.key[5:] in MIRRORED_READINGS
+                        or entity.key in TABLET_OPTIONAL and self._empty_optional(entity)
+                    )
+                ):
+                    # An explicit unhide while the reading is still empty (or a
+                    # mirror) survives future reports and restarts. Normal data
+                    # arrival never stores a choice or a reading.
+                    er.async_get(self.hass).async_update_entity_options(
+                        item.entity_id, DOMAIN, {"visible": True}
+                    )
                 self.schedule()
 
     @callback
@@ -984,6 +1042,7 @@ class Fleet:
                 report = self.report(row)
                 for entity in entities:
                     entity.refresh(report)
+                    self.sync_visibility(entity)
             else:
                 return
         for session in list(self.sessions.values()):
@@ -1050,6 +1109,7 @@ class Fleet:
                         new.append(entity)
                     else:
                         entity.refresh(report)
+                        self.sync_visibility(entity)
                     current[uid] = entity
                     attached.append(entity)
                 if new:

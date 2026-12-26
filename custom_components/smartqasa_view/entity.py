@@ -152,6 +152,7 @@ class ViewEntity(Entity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self._listening = True
+        self.entry.runtime_data.sync_visibility(self)
 
     async def async_will_remove_from_hass(self) -> None:
         self._listening = False

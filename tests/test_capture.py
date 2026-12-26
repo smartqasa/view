@@ -11,6 +11,7 @@ from conftest import settle
 from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
@@ -216,12 +217,20 @@ async def test_receipt_is_not_completion_and_expired_claim_rejected(tablet, monk
 async def test_last_frame_replaced_revoked_and_not_restored(tablet, monkeypatch):
     monkeypatch.setattr("custom_components.smartqasa_view.button.COOLDOWN", 0)
     lab = tablet.lab
+    registry = er.async_get(lab.hass)
+    image_id = tablet.entities()[IMAGE]
+    original = registry.async_get(image_id)
+    assert original.hidden_by is er.RegistryEntryHider.INTEGRATION
+    assert not original.disabled
+    assert not registry.async_get(tablet.entities()[BUTTON]).hidden
     previous = None
     for color in ("orange", "green"):
         task, result = await grant(tablet)
         await tablet.send_frame(result, jpeg(color=color))
         await task
         latest = tablet.state(IMAGE)
+        assert not registry.async_get(image_id).hidden
+        assert registry.async_get(image_id).id == original.id
         if previous:
             assert latest.state != previous.state
             async with lab.session.get(previous.attributes["entity_picture"]) as expired:
@@ -230,6 +239,8 @@ async def test_last_frame_replaced_revoked_and_not_restored(tablet, monkeypatch)
     await tablet.report(display_mode="Kiosk", dashboard_capture=False)
     assert tablet.state(BUTTON).state == "unavailable"
     assert tablet.state(IMAGE).state == "unavailable"
+    assert registry.async_get(image_id).hidden_by is er.RegistryEntryHider.INTEGRATION
+    assert tablet.state("diag_dashboard_capture").state == "off"
     async with lab.session.get(previous.attributes["entity_picture"]) as revoked:
         assert revoked.status == 403
     await tablet.report(display_mode="Kiosk", dashboard_capture=True)
@@ -240,6 +251,7 @@ async def test_last_frame_replaced_revoked_and_not_restored(tablet, monkeypatch)
     assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
     await settle(lab.hass)
     assert tablet.state(IMAGE).state == "unavailable"
+    assert registry.async_get(image_id).hidden_by is er.RegistryEntryHider.INTEGRATION
     assert "capture" in tablet.row.data["control_groups"]
     await tablet.subscribe()
     assert tablet.state(BUTTON).state == "unavailable"

@@ -23,6 +23,12 @@ from .phone import PHONE_SENSORS, configure, native_value
 from .telemetry import PHONE_CORE
 from .tracking import READINGS
 
+# Home Assistant reserves "unavailable" for the entity's own availability.
+_ERROR_STATES = {
+    code: "service_unavailable" if code == "unavailable" else code
+    for code in CONNECTION_ERRORS
+}
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
     entry.runtime_data.platforms.append((READINGS, TrackingSensor, async_add_entities))
@@ -62,7 +68,7 @@ class ConnectionSensor(ViewEntity, SensorEntity):
         else:
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = list(
-                CONNECTION_METHODS if key == "connection_method" else CONNECTION_ERRORS
+                CONNECTION_METHODS if key == "connection_method" else _ERROR_STATES.values()
             )
 
     @property
@@ -76,7 +82,7 @@ class ConnectionSensor(ViewEntity, SensorEntity):
         if self.key == "connection_method":
             return diagnostics.method
         if self.key == "last_connection_error":
-            return diagnostics.last_error
+            return _ERROR_STATES[diagnostics.last_error]
         if self.key == "last_successful_notification":
             return self.report.last_notification
         if not diagnostics.attempts:

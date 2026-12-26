@@ -46,6 +46,7 @@ class DashboardImage(ViewEntity, ImageEntity):
     def publish(self, source: ConfigSubentry, data: bytes, when: datetime) -> None:
         self._registration = (source.unique_id, source.data["owner"])
         self._replace(data, when)
+        self.entry.runtime_data.sync_visibility(self)
         self.async_write_ha_state()
 
     def _permitted(self, report: Report | None = None) -> bool:

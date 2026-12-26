@@ -7,6 +7,7 @@ from conftest import Client, settle
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.core import Context
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 pytestmark = pytest.mark.asyncio
@@ -124,6 +125,18 @@ async def test_malformed_unknown_or_unauthorized_diagnostics_fail_closed(lab):
     assert client.state(TEST).state == "unavailable"
 
 
+async def test_service_outage_is_a_reading_on_a_connected_tablet(lab):
+    client = await lab.register("Managed")
+    await client.subscribe(permissions=GRANTS)
+    await report(client, dict(DIAGNOSTICS, last_error="unavailable"))
+    error = client.state(ERROR)
+    assert error.state == "service_unavailable"
+    assert error.state in error.attributes["options"]
+    assert "unavailable" not in error.attributes["options"]
+    await report(client, None)
+    assert client.state(ERROR).state == "unavailable"
+
+
 async def test_only_confirmed_posted_result_advances_last_notification(lab):
     client = await lab.register("Android")
     await client.subscribe(
@@ -223,3 +236,44 @@ async def test_test_button_rechecks_peers_and_cancels_on_revocation(lab, monkeyp
     await report(client)
     await client.disable("notify")
     assert client.state(TEST).state == "unavailable"
+
+
+async def test_tablet_empty_diagnostics_reveal_only_actual_errors_and_deliveries(lab):
+    tablet = await lab.register("tablet")
+    await tablet.subscribe(permissions=GRANTS)
+    await report(
+        tablet, dict(DIAGNOSTICS, last_error="none"),
+        status={"display_mode": "Kiosk", "last_check_in": dt_util.utcnow().isoformat()},
+    )
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    for key in (ERROR, LAST):
+        item = registry.async_get(ids[key])
+        assert item.hidden_by is er.RegistryEntryHider.INTEGRATION
+        assert not item.disabled
+    for key in (METHOD, RELIABILITY, RESTRICTED, TEST):
+        assert not registry.async_get(ids[key]).hidden
+    for code, expected in (
+        ("timeout", "timeout"),
+        ("unavailable", "service_unavailable"),
+        ("certificate", "certificate"),
+    ):
+        await report(tablet, dict(DIAGNOSTICS, last_error=code))
+        assert tablet.state(ERROR).state == expected
+        assert not registry.async_get(ids[ERROR]).hidden
+    for status in ("failed", "posted"):
+        receipt = await press(tablet)
+        await tablet.confirm(receipt)
+        assert (
+            await tablet.send("notification_status", confirm_id=receipt, status=status)
+        )["success"]
+        await settle(lab.hass)
+        assert registry.async_get(ids[LAST]).hidden is (status == "failed")
+    assert dt_util.parse_datetime(tablet.state(LAST).state)
+    await report(tablet, dict(DIAGNOSTICS, notifications=False, last_error="none"))
+    assert registry.async_get(ids[LAST]).hidden
+    assert registry.async_get(ids[ERROR]).hidden
+    await report(tablet, None)
+    assert registry.async_get(ids[ERROR]).hidden
+    assert not registry.async_get(ids[METHOD]).hidden
+    assert tablet.entities() == ids

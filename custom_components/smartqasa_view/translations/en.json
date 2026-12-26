@@ -800,7 +800,7 @@
           "authentication": "Sign-in required",
           "authorization": "Access denied",
           "registration": "Registration error",
-          "unavailable": "Service unavailable",
+          "service_unavailable": "Service unavailable",
           "invalid_report": "Invalid report",
           "invalid": "Invalid response"
         }

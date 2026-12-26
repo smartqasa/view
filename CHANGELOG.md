@@ -1,5 +1,17 @@
 # SmartQasa View releases
 
+## 0.13.1 · Preview
+
+**Update all provisioned tablets to View Kiosk 0.1.3-beta.5 or later first.**
+Keep your existing View integration and registrations.
+
+- Hide duplicate readings when their controls are already visible. Keep
+  custom names and deliberate visibility choices.
+- Show optional tablet diagnostics when they have something to report.
+  Location, notification and screen capture permissions stay unchanged.
+- Distinguish a past service outage from a disconnected device in
+  **Connection · Last error**.
+
 ## 0.13.0 · Preview
 
 **Update every provisioned tablet to View Kiosk 0.1.3-beta.5 or later before installing this preview.**

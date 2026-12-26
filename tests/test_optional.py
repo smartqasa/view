@@ -228,3 +228,130 @@ async def test_grouped_labels_keep_object_ids_and_active_diagnostics(lab):
     assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
     await settle(lab.hass)
     assert registry.async_get("number.office_media_volume").name == "Movie level"
+
+
+def exposure_defaults(registry, eid):
+    """Core's out-of-box options on a home with voice assistants."""
+    for domain in ("conversation", "cloud.google_assistant", "cloud.alexa"):
+        registry.async_update_entity_options(eid, domain, {"should_expose": False})
+
+
+async def test_grouped_mirrors_with_core_options_and_explicit_preferences(lab):
+    tablet = await lab.register("tablet", name="Office Tablet")
+    await tablet.subscribe(permissions=OFF)
+    await send(tablet, {**DISPLAY, "volume_media": 60, "volume_system": 40, "volume_ring": 37})
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    assert await lab.hass.config_entries.async_unload(lab.view.entry_id)
+    for key in ("diag_volume_media", "diag_volume_system", "diag_volume_ring", "diag_keep_awake"):
+        registry.async_update_entity(ids[key], hidden_by=None)
+        exposure_defaults(registry, ids[key])
+    media = ids["diag_volume_media"]
+    assert registry.async_get(media).original_name == "Volume · Media"
+    registry.async_update_entity_options(ids["diag_volume_system"], "conversation", {"should_expose": True})
+    registry.async_update_entity(ids["diag_volume_ring"], name="Doorbell")
+    registry.async_update_entity(ids["keep_awake"], disabled_by=er.RegistryEntryDisabler.USER)
+    assert await lab.hass.config_entries.async_setup(lab.view.entry_id)
+    await settle(lab.hass)
+    assert registry.async_get(media).hidden_by is er.RegistryEntryHider.INTEGRATION
+    for key in ("diag_volume_system", "diag_volume_ring", "diag_keep_awake"):
+        assert not registry.async_get(ids[key]).hidden
+    assert not registry.async_get(ids["volume_media"]).hidden
+    assert not registry.async_get(ids["diag_volume_assistant"]).hidden
+    registry.async_update_entity(media, hidden_by=None)
+    await settle(lab.hass)
+    assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
+    await settle(lab.hass)
+    assert not registry.async_get(media).hidden
+    assert registry.async_get(ids["diag_volume_ring"]).name == "Doorbell"
+
+
+async def test_tablet_empty_location_rows_follow_fixes_and_grants_independently(lab):
+    tablet = await lab.register("tablet", name="Office Tablet")
+    await tablet.subscribe(permissions=OFF)
+    active = {**LOCATION, "mode": "exact", "remote": True}
+    await send(tablet, location_v1=active, location={**fix(), "source": "single"})
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    readings = {"tracker", "location_accuracy", "location_source", "last_location_update"}
+    commands = {"request_location", "live_tracking", "tracking_duration"}
+    accuracy = {"high_accuracy_reason", "diag_phone_high_accuracy_mode",
+                "diag_phone_high_accuracy_update_interval"}
+    for key in readings | commands | accuracy:
+        exposure_defaults(registry, ids[key])
+    await settle(lab.hass)
+    original = {key: registry.async_get(ids[key]).id for key in readings | commands | accuracy}
+
+    def visible(keys):
+        return {k for k in keys if not registry.async_get(ids[k]).hidden}
+
+    assert visible(original) == original.keys()
+    # No fix is distinct from withdrawing remote control. Never send a command.
+    await send(tablet, location_v1=active, location=None)
+    assert not visible(readings)
+    assert visible(commands) == commands
+    assert tablet.state("tracker").state == "unavailable"
+    assert not registry.async_get(ids["tracker"]).disabled
+    # Valid empty zone membership means away. No source was provided.
+    zones = {**LOCATION, "mode": "zones"}
+    await send(tablet, location_v1=zones, location={
+        "zones": [], "timestamp": dt_util.utcnow().isoformat(), "accuracy": 12,
+    })
+    assert visible(readings) == readings - {"location_source"}
+    assert not visible(commands)
+    assert tablet.state("tracker").state == "not_home"
+    await tablet.ws.close()
+    await settle(lab.hass)
+    assert visible(readings) == readings - {"location_source"}
+    assert tablet.state("tracker").state == "not_home"
+    assert not visible(commands | accuracy)
+    await tablet.subscribe(permissions=OFF)
+    await send(tablet, location_v1=active, location={**fix(), "source": "single"})
+    assert visible(original) == original.keys()
+    await send(tablet, location_v1=LOCATION, location=None)
+    assert not visible((readings - {"tracker"}) | commands | accuracy)
+    assert registry.async_get(ids["tracker"]).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert {key: registry.async_get(ids[key]).id for key in original} == original
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(tablet.ws.receive_json(), 0.08)
+
+
+async def test_populated_tablet_visibility_preserves_user_choices(lab):
+    tablet = await lab.register("tablet")
+    await tablet.subscribe(permissions=OFF)
+    active = {**LOCATION, "mode": "exact"}
+    await send(tablet, location_v1=active, location=fix())
+    registry = er.async_get(lab.hass)
+    ids = tablet.entities()
+    exposure_defaults(registry, ids["tracker"])
+    registry.async_update_entity(ids["location_accuracy"], name="Chosen accuracy")
+    registry.async_update_entity(ids["last_location_update"], hidden_by=er.RegistryEntryHider.USER)
+    # A stored tracker has no position after restarting HA.
+    assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
+    await settle(lab.hass)
+    assert registry.async_get(ids["tracker"]).hidden_by is er.RegistryEntryHider.INTEGRATION
+    assert not registry.async_get(ids["location_accuracy"]).hidden
+    registry.async_update_entity(ids["tracker"], hidden_by=None)
+    await settle(lab.hass)
+    assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
+    await settle(lab.hass)
+    await tablet.subscribe(permissions=OFF)
+    await send(tablet, location_v1=active, location=fix())
+    assert tablet.state("tracker").attributes["latitude"] == 25.123
+    assert registry.async_get(ids["last_location_update"]).hidden_by is er.RegistryEntryHider.USER
+    await send(tablet, location_v1=active, location=None)
+    assert not registry.async_get(ids["tracker"]).hidden
+    assert registry.async_get(ids["location_accuracy"]).name == "Chosen accuracy"
+    assert tablet.entities() == ids
+
+
+async def test_tablet_visibility_never_changes_phone_location_preferences(lab):
+    phone = await lab.register("phone")
+    await phone.subscribe(permissions=OFF, phone_sensors_v2=True)
+    active = {**LOCATION, "mode": "exact"}
+    status = {"display_mode": "Phone", "phone_sensors_v2": True, "phone_sensors": {}}
+    await send(phone, status, location_v1=active, location=fix())
+    await send(phone, status, location_v1=active, location=None)
+    registry = er.async_get(lab.hass)
+    for key in ("tracker", "location_accuracy", "request_location", "tracking_duration"):
+        assert not registry.async_get(phone.entities()[key]).hidden

@@ -520,7 +520,9 @@ async def test_no_unconfirmed_or_offline_requests(tablet):
     assert tablet.state(BUTTON).state == "unavailable"
     await press(tablet)
     assert (await tablet.open(subscribe=False))["success"]
-    await tablet.report(display_mode="Kiosk", dashboard_capture=True)
+    assert not (await tablet.send(
+        "report", status={"display_mode": "Kiosk", "dashboard_capture": True}
+    ))["success"]
     # Re-evaluate the channel even if Core coalesced two check-ins within one second.
     tablet.lab.view.runtime_data.schedule()
     await settle(tablet.lab.hass)
@@ -667,6 +669,8 @@ async def test_native_device_controls_in_browser(tablet, unused_tcp_port, monkey
         "view_remote_maintenance": True,
         "view_available": False,
         "view_overnight": False,
+        "kiosk_mode": True,
+        "view_device_owner": True,
         "kiosk_protection": True,
         "view_remote_kiosk_protection": False,
     }

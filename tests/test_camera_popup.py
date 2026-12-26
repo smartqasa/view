@@ -275,7 +275,9 @@ async def test_no_reuse_after_revoked_status_disablement_or_session_replacement(
     # A different signed socket must not grant this subscriber remote display.
     other = Client(lab, "Tablet", "Lab", "Test", key=client.key)
     assert (await other.open())["success"]
-    await other.report(**SCREEN)
+    assert not (await other.send(
+        "report", status={**SCREEN, "last_check_in": dt_util.utcnow().isoformat()}
+    ))["success"]
     with pytest.raises(HomeAssistantError):
         await show(lab, device_id)
     await client.report(**SCREEN)

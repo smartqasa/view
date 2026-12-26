@@ -143,7 +143,6 @@ def eligible(session):
     return (
         session
         and session.subscribed
-        and session.permission_open
         and not session.phone_mode
         and session.valid()
         and session.fleet.channels.get(session.install_id) is session

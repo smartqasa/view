@@ -1,4 +1,4 @@
-"""Additional Android diagnostics. The v1 list in phone.py stays frozen."""
+"""Android phone diagnostics for connectivity, activity and health."""
 
 import re
 import unicodedata
@@ -114,7 +114,7 @@ def timestamp(value: str) -> datetime:
 
 
 def reading(name: str, value: object) -> str:
-    # Older phones can send e.g. a nonbreaking space in an SSID label.
+    # An SSID label can contain a nonbreaking space.
     # Normalize display text only, never an identifier used for matching.
     if name in TEXT and type(value) is str and len(value) <= 240 and not value.isascii():
         value = "".join(" " if unicodedata.category(c).startswith("Z") else c for c in value)

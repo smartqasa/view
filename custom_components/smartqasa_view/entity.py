@@ -6,16 +6,12 @@ from hashlib import sha256
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .controls import (
-    DOMAIN,
-    IMAGE,
-    LEGACY_OPTIONS,
     SENSOR_TRIGGERS,
     Report,
     is_app_version,
@@ -32,7 +28,6 @@ class ViewEntity(Entity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     _listening = False
-    _legacy_off = False
 
     def __init__(
         self,
@@ -59,48 +54,12 @@ class ViewEntity(Entity):
                 or reading in ACCURACY
                 and report.tracking_capable
             )
-        # Core builds names before the first post-upgrade report. Use the timestamped
-        # label for an older row without known kiosk capabilities. Never infer a grant.
-        if key == "diag_interactive" and row.data.get(
-            "phone_personal", not report.capabilities
-        ):
+        if key == "diag_interactive" and row.data.get("phone_personal"):
             self._attr_translation_key = "diag_phone_interactive"
-        # A saved false in the retired form is indistinguishable from an
-        # explicit opt-out. Seed the registry once. Existing native choices win.
-        if (option := LEGACY_OPTIONS.get(key)) and row.data.get(option) is False:
-            registry = er.async_get(entry.runtime_data.hass)
-            platform = "image" if key == IMAGE else "button"
-            if registry.async_get_entity_id(platform, DOMAIN, self.unique_id) is None:
-                self._legacy_off = True
-                self._attr_entity_registry_enabled_default = False
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        if self._legacy_off:
-            # Core can restore an enabled deleted entity over the integration
-            # default. Keep it unlinked until its old OFF has been applied.
-            self.hass.loop.call_soon(self._disable_restored)
-            return
         self._listening = True
-
-    @callback
-    def _disable_restored(self) -> None:
-        if self.hass is None:
-            return
-        registry = er.async_get(self.hass)
-        item = registry.async_get(self.entity_id)
-        if (
-            item
-            and not item.disabled
-            and item.platform == DOMAIN
-            and item.unique_id == self.unique_id
-            and item.device_id == self.device_id
-            and item.config_subentry_id == self.row_id
-            and item.config_entry_id == self.entry.entry_id
-        ):
-            registry.async_update_entity(
-                item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
-            )
 
     async def async_will_remove_from_hass(self) -> None:
         self._listening = False
@@ -115,7 +74,7 @@ class ViewEntity(Entity):
 
     @property
     def available(self) -> bool:
-        return not self._legacy_off and self.report.allows(self.key)
+        return self.report.allows(self.key)
 
     @property
     def linked(self) -> bool:
@@ -302,7 +261,7 @@ class LastReading(ViewEntity, RestoreEntity):
             and dt_util.parse_datetime(value) != when
         ):
             return
-        changed = data.get("changed_at", stamp)
+        changed = data.get("changed_at")
         if not isinstance(changed, str) or len(changed) > 40:
             return
         since = dt_util.parse_datetime(changed)

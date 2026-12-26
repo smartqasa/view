@@ -22,7 +22,9 @@ def build_payload(release):
         ("volume_untrusted", 20),
         ("volume_media", None),
         ("screen_content", "unlock"),
-        ("saver_minutes", "3"),
+        ("saver_minutes", "5"),
+        ("volume_assistant", 10),
+        ("screen_content", "Screensaver"),
         ("keep_awake", 1),
         ("kiosk_protection", 1),
         ("kiosk_protection", "off"),
@@ -52,7 +54,6 @@ def test_reject_invalid_control_and_value(build_payload, key, value):
         "system",
         "dtmf",
         "accessibility",
-        "assistant",
     ],
 )
 def test_audio_channels_use_integer_percentages(build_payload, channel):
@@ -68,7 +69,6 @@ def test_audio_channels_use_integer_percentages(build_payload, channel):
     "key,value,command",
     [
         ("screen_content", "Dashboard", "screen_on"),
-        ("screen_content", "Screensaver", "screensaver"),
         ("view_channel", "Beta", "channel_beta"),
         ("view_overnight", False, "overnight_off"),
     ],

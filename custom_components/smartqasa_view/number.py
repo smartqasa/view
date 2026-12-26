@@ -6,7 +6,7 @@ from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .controls import VOLUMES
+from .controls import ADJUSTABLE_VOLUMES
 from .entity import ViewEntity
 
 
@@ -19,7 +19,7 @@ async def async_setup_entry(
         ({"tracking_duration"}, Duration, async_add_entities)
     )
     entry.runtime_data.platforms.append(
-        (VOLUMES | {"brightness"}, ViewNumber, async_add_entities)
+        (ADJUSTABLE_VOLUMES | {"brightness"}, ViewNumber, async_add_entities)
     )
 
 

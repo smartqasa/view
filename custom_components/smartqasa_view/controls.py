@@ -70,18 +70,13 @@ VOLUMES = {
         "assistant",
     )
 }
-DELAYS = ("0", "1", "2", "5", "10", "15", "30", "60")
-SCREENS = {
-    "Dashboard": "screen_on",
-    "Screensaver": "screensaver",
-    "Blank": "screen_off",
-}
-POWER = ("Dashboard", "Blank")
+ADJUSTABLE_VOLUMES = VOLUMES - {"volume_assistant"}
+SCREENS = ("Dashboard", "Screensaver", "Blank")
+POWER = {"Dashboard": "screen_on", "Blank": "screen_off"}
 CHANNELS = {"Stable": "channel_stable", "Beta": "channel_beta"}
 DISPLAY = {
     "brightness",
     "keep_awake",
-    "saver_minutes",
     "browser_recovery",
     "screen_content",
 }
@@ -90,13 +85,6 @@ MAINTENANCE = {"restart", "clear_cache"}
 FINDER = {"find_phone", "stop_ring"}
 CAPTURE = "capture_dashboard"
 IMAGE = "last_dashboard"
-LEGACY_OPTIONS = {
-    **dict.fromkeys(MAINTENANCE, "maintenance"),
-    **dict.fromkeys(FINDER, "finder"),
-    CAPTURE: "capture",
-    IMAGE: "capture",
-    "reboot": "reboot",
-}
 PROTECTION = "kiosk_protection"
 PROTECTION_GRANT = "view_remote_kiosk_protection"
 KIOSK_MODE = "kiosk_mode"
@@ -196,12 +184,11 @@ class Report:
     last_notification: datetime | None = None
     sensor_capable: bool = False
     sensor_frequency: str | None = None
-    permissions: frozenset[str] | None = None
+    permissions: frozenset[str] = frozenset()
     admin_ready: bool = False
     image_enabled: bool = True
     # For display only. Never add these to values, which authorize live requests.
     retained: dict[str, str] = field(default_factory=dict)
-    legacy_saver: bool = False
     reading_times: dict[str, datetime] = field(default_factory=dict)
 
     @property
@@ -210,8 +197,8 @@ class Report:
 
     @property
     def kiosk_mode(self) -> str | None:
-        """New clients distinguish the app mode from Android lock task enforcement."""
-        return self.values.get(KIOSK_MODE, self.values.get(PROTECTION))
+        """App mode is independent of Android lock task enforcement."""
+        return self.values.get(KIOSK_MODE)
 
     @property
     def capture_permitted(self) -> bool:
@@ -227,7 +214,7 @@ class Report:
     @property
     def controls(self) -> set[str]:
         """Do not manufacture capabilities from device names or version metadata."""
-        keys = {"push_connected"} | FINDER | (self.known & (VOLUMES | DISPLAY))
+        keys = {"push_connected"} | FINDER | (self.known & (ADJUSTABLE_VOLUMES | DISPLAY))
         if self.tracking_capable:
             keys |= tracking.ENTITIES
         if self.connection_capable:
@@ -243,7 +230,7 @@ class Report:
             keys |= MAINTENANCE
         if "capture" in self.capabilities:
             keys |= {CAPTURE, IMAGE}
-        if {PROTECTION, PROTECTION_GRANT} <= self.known:
+        if KIOSK_STATE <= self.known:
             keys.add(PROTECTION)
         return keys | {"notify", "tracker"} | {"diag_" + name for name in self.known}
 
@@ -282,17 +269,11 @@ class Report:
         if key == "notify":
             return True
         if key in FINDER:
-            # Earlier clients enforce finder locally and have no permission report.
-            return self.permissions is None or "finder" in self.permissions
+            return "finder" in self.permissions
         if not self.kiosk or not self.admin_ready:
             return False
         if key == PROTECTION:
-            return self.values.get(PROTECTION_GRANT) == "on" and self.values.get(
-                key
-            ) in (
-                "on",
-                "off",
-            )
+            return KIOSK_STATE <= self.values.keys() and self.values[PROTECTION_GRANT] == "on"
         if key == CAPTURE:
             # A missing optional screen reading is not proof of visibility.
             # Reject known blank/inactive displays. View checks focus and privacy.
@@ -303,18 +284,13 @@ class Report:
             )
         if key in MAINTENANCE:
             return self.values.get("view_remote_maintenance") == "on"
-        if self.values.get(DEVICE_OWNER) == "off" and (key in UPDATES or key == "reboot"):
+        if self.values.get(DEVICE_OWNER) != "on" and (key in UPDATES or key == "reboot"):
             return False
         if key == "reboot":
             if self.values.get("view_remote_updates") not in ("on", "off"):
                 return False
-            if self.permissions is None:
-                return self.values.get("view_remote_maintenance") == "on"
             return "reboot" in self.permissions
         value = self.values.get(key)
-        if key == "volume_assistant":
-            # Android restricts this audio stream to system components.
-            return False
         if key == "brightness" or key in VOLUMES:
             if (
                 not value
@@ -355,8 +331,6 @@ class Report:
                 return value in CHANNELS
         if key == "screen_content":
             return value in SCREENS
-        if key == "saver_minutes":
-            return value in DELAYS
         return key == "brightness" or value in ("on", "off")
 
 
@@ -386,7 +360,7 @@ def payload(key: str, value: float | str | bool | None = None) -> dict:
             "message": "view_location",
             "data": {"command": key, "issued_at": int(time()), "value": value},
         }
-    if key in VOLUMES or key == "brightness":
+    if key in ADJUSTABLE_VOLUMES or key == "brightness":
         if (
             type(value) not in (int, float)
             or not 0 <= value <= 100
@@ -407,10 +381,8 @@ def payload(key: str, value: float | str | bool | None = None) -> dict:
             command = "overnight_on" if value else "overnight_off"
         else:
             fields["value"] = int(value)
-    elif key == "saver_minutes" and value in DELAYS:
-        fields["value"] = int(value)
-    elif key == "screen_content" and value in SCREENS:
-        command = SCREENS[value]
+    elif key == "screen_content" and value in POWER:
+        command = POWER[value]
     elif key == "view_channel" and value in CHANNELS:
         command = CHANNELS[value]
     elif value is None and key in FINDER:

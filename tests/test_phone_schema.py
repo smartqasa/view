@@ -41,8 +41,8 @@ def schema(release):
 
 
 def test_schema_and_labels(schema, release):
-    assert schema.PHONE_BINARY & schema.PHONE_V1 == FLAGS
-    assert schema.PHONE_SENSORS & schema.PHONE_V1 == {*INTEGERS, *ENUMS, TEMP}
+    assert schema.PHONE_BINARY - schema.extended.FLAGS == FLAGS
+    assert schema.PHONE_SENSORS - schema.extended.SENSORS == {*INTEGERS, *ENUMS, TEMP}
     assert schema.PHONE_READINGS == schema.PHONE_BINARY | schema.PHONE_SENSORS
     root = release / "custom_components" / "smartqasa_view"
     labels = json.loads((root / "translations/en.json").read_text(encoding="utf-8"))["entity"]

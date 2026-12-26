@@ -12,7 +12,6 @@ STREAM_CONTROLS = {
     "notification_stream": "volume_notification",
     "ring_stream": "volume_ring",
     "system_stream": "volume_system",
-    "assistant_stream": "volume_assistant",
 }
 
 

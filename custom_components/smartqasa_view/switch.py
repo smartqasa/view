@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .controls import PROTECTION, PROTECTION_GRANT, payload
+from .controls import KIOSK_STATE, PROTECTION, payload
 from .entity import ViewEntity
 from .transport import target
 
@@ -151,8 +151,7 @@ class KioskModeSwitch(ViewSwitch):
             and report.connected
             and report.admin_ready
             and report.kiosk
-            and report.values.get(PROTECTION) in ("on", "off")
-            and report.values.get(PROTECTION_GRANT) in ("on", "off")
+            and KIOSK_STATE <= report.values.keys()
         )
 
     async def async_added_to_hass(self):

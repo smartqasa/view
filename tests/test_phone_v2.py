@@ -49,8 +49,8 @@ def test_extended_schema_has_only_known_readings(schema):
     values = examples(schema)
     assert len(values) == 124
     assert len(schema.PRIMARY) == 32
-    assert len(schema.PHONE_V1) == 21
-    assert schema.PHONE_READINGS - schema.PHONE_V1 == set(values)
+    assert len(schema.PHONE_READINGS) == 145
+    assert set(values) == ext.SENSORS | ext.FLAGS
     assert len([k for k in values if k.startswith("health_connect_")]) == 37
     for name, value in values.items():
         canonical = schema.reading(name, value)
@@ -88,7 +88,7 @@ def test_extended_schema_has_only_known_readings(schema):
 
 async def start(lab, name="Test Phone"):
     client = await lab.register("phone", name=name, version=PHONE["view_installed"])
-    await client.subscribe(permissions=GRANTS)
+    await client.subscribe(phone_sensors_v2=True, permissions=GRANTS)
     return client
 
 
@@ -97,7 +97,7 @@ async def share(client, extras, **changes):
 
 
 async def retain(client, keys):
-    await client.subscribe(permissions=GRANTS)
+    await client.subscribe(phone_sensors_v2=True, permissions=GRANTS)
     assert (
         await client.send(
             "report",
@@ -111,14 +111,10 @@ async def retain(client, keys):
 
 
 @pytest.mark.asyncio
-async def test_all_personal_phones_get_the_registry_but_v1_reports_only_its_original_keys(
-    lab, schema
-):
-    legacy = await start(lab, "Legacy")
-    await legacy.report(**PHONE, phone_sensors={})
+async def test_current_phone_has_one_catalog_with_per_reading_consent(lab, schema):
     phone = await start(lab)
     await retain(phone, SAMPLE)
-    assert not any(k.startswith("diag_") for k in phone.entities())
+    assert not any(phone.state(k) for k in phone.entities() if k.startswith("diag_"))
     await share(phone, {})
     ids = phone.entities()
     registry = er.async_get(lab.hass)
@@ -128,12 +124,11 @@ async def test_all_personal_phones_get_the_registry_but_v1_reports_only_its_orig
             registry.async_get(eid).disabled_by is er.RegistryEntryDisabler.INTEGRATION
         )
         assert lab.hass.states.get(eid) is None
-        assert registry.async_get(legacy.entities()[f"diag_{key}"]).disabled
         category = registry.async_get(eid).entity_category
         assert category == (None if key in schema.PRIMARY else "diagnostic")
     full = {
         **examples(schema),
-        **dict.fromkeys(schema.PHONE_V1 & schema.PHONE_BINARY, True),
+        **dict.fromkeys(schema.PHONE_BINARY - schema.extended.FLAGS, True),
         **{name: low for name, (low, _) in schema._INTEGERS.items()},
         **{name: options[0] for name, options in schema._OPTIONS.items()},
         "phone_battery_temperature": 23.4,
@@ -157,8 +152,8 @@ async def test_all_personal_phones_get_the_registry_but_v1_reports_only_its_orig
     assert set(phone.controls()) == {"push_connected"}
     await retain(phone, full)
     assert set(full) <= phone.row.data["phone_restore"].keys()
-    # A v1 downgrade withdraws all extended readings without changing entity IDs.
-    await phone.report(**PHONE, phone_sensors={"phone_wifi_signal": -60})
+    # Narrowing the selection withdraws readings without changing entity IDs.
+    await share(phone, {"phone_wifi_signal": -60})
     assert phone.entities() == ids
     assert phone.state("diag_phone_wifi_signal").state == "-60"
     for key in examples(schema):
@@ -199,10 +194,10 @@ async def test_identify_phone_while_reporting_is_off_and_no_access_is_granted(
 
 
 @pytest.mark.asyncio
-async def test_identification_alone_retires_prior_phone_flags(lab):
+async def test_identification_alone_does_not_change_native_preferences(lab):
     phone = await lab.register("returning")
     data = dict(phone.row.data)
-    data.update(known=["dashboard_capture", "view_remote_maintenance"], reviewed_phone_flags=True)
+    data.update(known=["dashboard_capture", "view_remote_maintenance"])
     lab.hass.config_entries.async_update_subentry(lab.view, phone.row, data=data)
     await settle(lab.hass)
     registry = er.async_get(lab.hass)
@@ -211,7 +206,7 @@ async def test_identification_alone_retires_prior_phone_flags(lab):
         registry.async_update_entity_options(eid, "conversation", {"should_expose": False})
     await phone.subscribe(phone_sensors_v2=True, permissions=GRANTS)
     for eid in flags:
-        assert registry.async_get(eid).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert not registry.async_get(eid).disabled
     assert not lab.view.runtime_data.report(phone.row).values
     assert "phone_restore" not in phone.row.data
     assert "diag_last_check_in" not in phone.entities()
@@ -231,6 +226,10 @@ async def test_identity_marker_requires_subscribed_open_and_literal_true(lab):
     await phone.subscribe(permissions=GRANTS)
     await phone.report(display_mode="Kiosk", interactive=True)
     assert "diag_phone_power_save" not in phone.entities()
+    status = {**PHONE, "phone_sensors_v2": True, "phone_sensors": SAMPLE,
+              "last_check_in": dt_util.utcnow().isoformat()}
+    assert not (await phone.send("report", status=status))["success"]
+    assert "phone_restore" not in phone.row.data
 
 
 @pytest.mark.asyncio
@@ -268,7 +267,7 @@ async def test_mixed_reports_remain_scoped_across_restart_and_removal(
             "2026-01-01T01:"
         )
         assert restored.state("diag_phone_geocoded_location") is None
-        await restored.subscribe(permissions=GRANTS)
+        await restored.subscribe(phone_sensors_v2=True, permissions=GRANTS)
         await share(restored, {"health_connect_heart_rate": None})
         assert restored.state("diag_health_connect_heart_rate").state == "unavailable"
         assert "health_connect_heart_rate" not in restored.row.data["phone_restore"]
@@ -300,13 +299,13 @@ async def test_v2_requires_live_phone_marker_and_strict_values(lab):
         {**extra, "phone_sensors": {**SAMPLE, "health_connect_heart_rate": -2}},
     ):
         status = {**PHONE, "last_check_in": dt_util.utcnow().isoformat(), **bad}
-        assert not (await client.send("report", status=status))["success"]
+        assert not (await client.raw("report", status=status, permissions=GRANTS))["success"]
     second = Client(lab, "Phone", "Phone", "test", client.key)
     assert (await second.open())["success"]
     status = {**PHONE, "last_check_in": dt_util.utcnow().isoformat(), **extra}
     assert not (await second.send("report", status=status))["success"]
     await settle(lab.hass)
-    assert not any(k.startswith("diag_") for k in client.entities())
+    assert not any(client.state(k) for k in client.entities() if k.startswith("diag_"))
     assert "phone_restore" not in client.row.data
 
 
@@ -363,7 +362,7 @@ async def test_rejected_report_cannot_withdraw_by_replay_or_restore_on_restart(
         client = Client(second, "Test Phone", "Phone", PHONE["view_installed"], phone.key)
         assert "phone_geocoded_location" not in client.row.data["phone_restore"]
         assert not client.state("diag_phone_geocoded_location")
-        await client.subscribe(permissions=GRANTS)
+        await client.subscribe(phone_sensors_v2=True, permissions=GRANTS)
         assert not (await client.send("report", status={**status, "phone_sensors": SAMPLE}))[
             "success"
         ]

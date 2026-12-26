@@ -26,7 +26,6 @@ from .controls import (
     KIOSK_MODE,
     POWER,
     PROTECTION,
-    SCREENS,
     SENSOR_UPDATES,
     payload,
 )
@@ -97,8 +96,6 @@ class Session:
             else 0.0
         )
         self.camera_popup = msg.get(CAMERA_POPUP) is True
-        self.notifications = msg.get(NOTIFICATIONS) is True
-        self.notifications_v2 = msg.get(NOTIFICATIONS_V2) is True
         self.notification_commands = msg.get(NOTIFICATION_COMMANDS) is True
         self.opened = dt_util.utcnow()
         self.tracking = {}
@@ -112,10 +109,9 @@ class Session:
         self.sensor_foreground = None
         self.sensor_until = 0.0
         self.admin_stamp = None
-        self.permissions_supported = row.data.get(PERMISSIONS) is True
-        self.permission_open = "permissions" in msg
         batch = fleet.batches.get(self.install_id)
-        self.phone_mode = PHONE_V2 in msg or bool(
+        self.phone_sensors = PHONE_V2 in msg
+        self.phone_mode = self.phone_sensors or bool(
             batch and batch.values.get("display_mode") == "Phone"
         )
         self.reported = False
@@ -129,8 +125,6 @@ class Session:
 
     @property
     def permissions(self):
-        if not self.permissions_supported:
-            return None  # Legacy client, with local enforcement only.
         if self.fleet.hass.loop.time() >= self.grants_until:
             return frozenset()
         return self.grants
@@ -148,7 +142,7 @@ class Session:
     @property
     def notification_feedback(self):
         diagnostics = self.live_diagnostics
-        return bool(self.notifications and diagnostics and diagnostics.notifications)
+        return bool(self.subscribed and diagnostics and diagnostics.notifications)
 
     def set_diagnostics(self, diagnostics):
         """A new grant cannot recover an old receipt after withdrawal or expiry."""
@@ -316,15 +310,10 @@ def request(hass, entry, row_id, device_id, key, value):
     row, channel = target(hass, entry, row_id, device_id, key)
     if key == "screen_content":
         report = channel.fleet.report(row)
-        if (
-            not report.legacy_saver
-            and value == "Screensaver"
-            and report.values.get(key) == value
-        ):
-            # Re-selecting the current Portal saver is display-only. Never send
-            # a legacy command, even if a stale selector submits the old value.
+        if value == "Screensaver" and report.values.get(key) == value:
+            # The Portal saver is display-only. Re-selecting it does nothing.
             return
-        if value not in (SCREENS if report.legacy_saver else POWER):
+        if value not in POWER:
             raise HomeAssistantError(
                 "This tablet does not support that display action."
             )
@@ -366,7 +355,7 @@ def challenge(hass, connection, msg):
         ANDROID_AUTO,
         CAMERA_POPUP,
     ]
-    features.extend(("phone_sensors_v1", PHONE_V2, tracking.FEATURE))
+    features.extend((PHONE_V2, tracking.FEATURE))
     result = {"nonce": nonce, "features": features, "suite": fleet.suite}
     if fleet.app_signer and app_lan.direct_local(current_request.get()):
         features.append(app_lan.FEATURE)
@@ -428,20 +417,15 @@ def open_session(hass, connection, msg):
         if hass.loop.time() >= timer.when():
             raise ValueError
         install, device_key = verify(msg, nonce)
-        grants = None
-        if NOTIFICATIONS in msg and (
-            msg[NOTIFICATIONS] is not True or not msg["subscribe"]
-        ):
+        if msg["subscribe"] and msg["enroll"]:
             raise ValueError
-        if NOTIFICATIONS_V2 in msg and (
-            msg[NOTIFICATIONS_V2] is not True
-            or NOTIFICATIONS not in msg
-            or msg["enroll"]
-        ):
+        if msg["subscribe"]:
+            grants = read_permissions(msg.get("permissions"))
+            if msg.get(NOTIFICATIONS) is not True or msg.get(NOTIFICATIONS_V2) is not True:
+                raise ValueError
+        elif msg.keys() & {"permissions", NOTIFICATIONS, NOTIFICATIONS_V2, NOTIFICATION_COMMANDS}:
             raise ValueError
-        if NOTIFICATION_COMMANDS in msg and (
-            msg[NOTIFICATION_COMMANDS] is not True or NOTIFICATIONS_V2 not in msg
-        ):
+        if NOTIFICATION_COMMANDS in msg and msg[NOTIFICATION_COMMANDS] is not True:
             raise ValueError
         if CAMERA_POPUP in msg and (
             msg[CAMERA_POPUP] is not True
@@ -454,17 +438,13 @@ def open_session(hass, connection, msg):
             msg[PHONE_V2] is not True or not msg["subscribe"] or msg["enroll"]
         ):
             raise ValueError
-        if "permissions" in msg:
-            if not msg["subscribe"]:
-                raise ValueError
-            grants = read_permissions(msg["permissions"])
-        version = None
+        version = text(msg.get("app_version"))
         if msg["enroll"]:
             metadata = {key: text(msg.get(key)) for key in META}
             if metadata["platform"] not in ("Android", "iOS"):
                 raise ValueError
-        elif "app_version" in msg:
-            version = text(msg["app_version"])
+        elif msg.keys() & (set(META) - {"app_version"}):
+            raise ValueError
     except (ValueError, InvalidSignature, UnsupportedAlgorithm):
         connection.send_error(
             msg["id"], "not_authorized", "Invalid View enrollment or proof."
@@ -501,11 +481,7 @@ def open_session(hass, connection, msg):
     if PHONE_V2 in msg:
         # Metadata only. No readings, eligibility to administer, or authorization.
         data["phone_personal"] = True
-    if grants is not None:
-        # Persist support, never the grant. An omitted snapshot on reconnect
-        # must not silently downgrade a known client to legacy permissions.
-        data[PERMISSIONS] = True
-    if version is not None:
+    if not msg["enroll"]:
         fleet.batches.setdefault(install, Batch()).record_version(data, order, version)
     if data != row.data:
         hass.config_entries.async_update_subentry(fleet.entry, row, data=data)
@@ -519,15 +495,12 @@ def open_session(hass, connection, msg):
         session.local_apps = app_lan.LocalApps(
             fleet.app_signer, device_key, nonce, install
         )
-    if grants is not None:
-        session.set_permissions(grants)
     if session.subscribed:
+        session.set_permissions(grants)
         if old := fleet.channels.get(install):
             old.close("replaced")
         fleet.channels[install] = session
     fleet.sessions[connection] = session
-    if PHONE_V2 in msg:
-        fleet.identify_phone(session)
     connection.subscriptions[msg["id"]] = session.close
     connection.send_result(
         msg["id"],

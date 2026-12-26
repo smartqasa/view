@@ -518,9 +518,6 @@
       },
       "volume_accessibility": {
         "default": "mdi:human"
-      },
-      "volume_assistant": {
-        "default": "mdi:microphone"
       }
     },
     "button": {
@@ -563,9 +560,6 @@
       },
       "screen_content": {
         "default": "mdi:monitor"
-      },
-      "saver_minutes": {
-        "default": "mdi:timer-sand"
       },
       "view_channel": {
         "default": "mdi:source-branch"

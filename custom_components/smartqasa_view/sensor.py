@@ -5,7 +5,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength, UnitOfTime
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength
 from homeassistant.util import dt as dt_util
 
 from .controls import (
@@ -123,8 +123,6 @@ class ViewSensor(ViewEntity, SensorEntity):
             self._attr_options = list(SENSOR_TRIGGERS)
         if self.reading in VOLUMES or self.reading == "brightness":
             self._attr_native_unit_of_measurement = PERCENTAGE
-        if self.reading == "saver_minutes":
-            self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
 
     @property
     def available(self):

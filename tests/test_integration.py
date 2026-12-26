@@ -16,6 +16,10 @@ pytestmark = pytest.mark.asyncio
 
 
 MANAGED = {
+    "kiosk_protection": True,
+    "view_remote_kiosk_protection": False,
+    "kiosk_mode": True,
+    "view_device_owner": True,
     "display_mode": "Kiosk",
     "view_installed": "0.1.0-beta.4",
     "view_latest": "0.1.0-beta.5",
@@ -33,7 +37,7 @@ async def test_native_actions_target_only_selected_registration(lab):
     kiosk = await lab.register("tablet")
     await other.subscribe()
     await other.report(display_mode="Phone", volume_media=35, view_installed="0.1.0-beta.5")
-    await kiosk.subscribe()
+    await kiosk.subscribe(permissions={"finder": True, "reboot": True})
     await kiosk.report(
         **MANAGED,
         brightness=62,
@@ -42,7 +46,6 @@ async def test_native_actions_target_only_selected_registration(lab):
         keep_awake=True,
         browser_recovery=False,
         screen_content="Dashboard",
-        saver_minutes=10,
     )
     assert other.row.title != kiosk.row.title
     assert set(other.controls()) == {"push_connected", "volume_media", "find_phone", "stop_ring"}
@@ -72,12 +75,6 @@ async def test_native_actions_target_only_selected_registration(lab):
         ("browser_recovery", "turn_on", {}, {"command": "browser_recovery", "value": 1}),
         ("keep_awake", "turn_off", {}, {"command": "keep_awake", "value": 0}),
         ("screen_content", "select_option", {"option": "Blank"}, {"command": "screen_off"}),
-        (
-            "saver_minutes",
-            "select_option",
-            {"option": "30"},
-            {"command": "saver_minutes", "value": 30},
-        ),
         ("view_channel", "select_option", {"option": "Stable"}, {"command": "channel_stable"}),
         ("check_update", "press", {}, {"command": "check_update"}),
         ("update_view", "install", {}, {"command": "update_view"}),
@@ -204,6 +201,8 @@ async def test_real_restart_restores_only_identity_and_settings(release, tmp_pat
             display_mode="Kiosk",
             volume_media=71,
             view_remote_maintenance=True,
+            kiosk_mode=True,
+            view_device_owner=True,
             kiosk_protection=True,
             view_remote_kiosk_protection=True,
         )
@@ -326,6 +325,7 @@ async def test_location_and_diagnostics_are_independent(lab):
     assert tracker.attributes["latitude"] == 25.123 and tracker.attributes["longitude"] == -80.456
     assert tracker.attributes["gps_accuracy"] == 17.5
     assert "latitude" not in str(client.row.data)
+    await client.subscribe()
     await client.report(display_mode="Phone", charging=False, battery_level=81, interactive=True)
     assert (
         client.state("diag_charging").state == "off"
@@ -436,7 +436,7 @@ async def test_phone_cancels_pending_commands_and_reentry_preserves_revocation(l
     assert client.state("restart").state == "unavailable"
 
 
-async def test_official_companion_and_legacy_registration_untouched_on_cutover(lab):
+async def test_unsupported_entry_is_not_migrated_or_deleted(lab):
     """Exercise HA's real migration hook with a 0.2.2-style shortcut under View."""
     from types import MappingProxyType
 
@@ -517,16 +517,11 @@ async def test_official_companion_and_legacy_registration_untouched_on_cutover(l
         config_subentry_id=old.subentry_id,
         device_id=official[1][2].id,
     )
-    assert await config.async_setup(lab.view.entry_id)
+    assert not await config.async_setup(lab.view.entry_id)
     await settle(hass)
-    assert lab.view.version == 2 and not lab.view.subentries
-    assert not er.async_entries_for_config_entry(registry, lab.view.entry_id)
-    assert len(devices.devices) == 2
-    own = await lab.register("view", name="Office")
-    assert len(devices.devices) == 3 and len(lab.view.subentries) == 1
-    assert own.device.config_entry_id == lab.view.entry_id and not own.row.data.get("maintenance")
-    await config.async_remove(lab.view.entry_id)
-    await settle(hass)
+    assert lab.view.version == 1
+    assert lab.view.subentries[old.subentry_id] == old
+    assert len(er.async_entries_for_config_entry(registry, lab.view.entry_id)) == 1
     assert len(devices.devices) == 2
     for entry, original, device, entities in official:
         assert config.async_get_entry(entry.entry_id).data == original
@@ -562,7 +557,10 @@ async def test_subscription_rotation_does_not_let_report_socket_control(lab):
     await phone.subscribe()
     reporter = Client(lab, "same", "Model", "Version", phone.key)
     assert (await reporter.open())["success"]
-    await reporter.report(display_mode="Kiosk", brightness=65)
+    status = {"display_mode": "Kiosk", "brightness": 65, "last_check_in": dt_util.utcnow().isoformat()}
+    assert not (await reporter.send("report", status=status))["success"]
+    assert "brightness" not in phone.entities()
+    await phone.report(**status)
     await phone.call("brightness", "set_value", value=90)
     event = (await phone.ws.receive_json())["event"]
     assert not (await reporter.send("confirm", confirm_id=event["hass_confirm_id"]))["success"]
@@ -613,6 +611,7 @@ async def test_non_admin_enrolls_but_cannot_delete_device_or_registration(lab):
         await client.ws.send_json({"id": client.sequence, **action})
         denied = await client.ws.receive_json()
         assert not denied["success"] and denied["error"]["code"] == "unauthorized"
+    await client.subscribe()
     await client.report(display_mode="Phone", battery_level=42)
     assert client.state("diag_battery_level").state == "42"
 
@@ -666,7 +665,7 @@ async def test_duplicate_enrollment_and_simultaneous_reconnect(lab):
     assert all(r["success"] for r in results)
     assert a.row == b.row and len(dr.async_get(lab.hass).devices) == 1
     await a.subscribe()
-    await b.report(display_mode="Kiosk", brightness=55)
+    await a.report(display_mode="Kiosk", brightness=55)
     assert a.state("brightness").state == "55"
     assert await lab.hass.config_entries.async_unload(lab.view.entry_id)
     lab.hass.config_entries.async_remove_subentry(lab.view, a.row.subentry_id)

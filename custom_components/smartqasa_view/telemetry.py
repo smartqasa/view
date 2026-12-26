@@ -9,7 +9,6 @@ from homeassistant.util import dt as dt_util
 from .controls import (
     BINARY,
     CHANNELS,
-    DELAYS,
     DEVICE_OWNER,
     DIAGNOSTICS,
     FREQUENCIES,
@@ -64,10 +63,8 @@ def reading(name, value):
         if type(value) is not bool:
             raise ValueError
         return "on" if value else "off"
-    if name in VOLUMES or name in ("battery_level", "brightness", "saver_minutes"):
+    if name in VOLUMES or name in ("battery_level", "brightness"):
         if type(value) is not int or not 0 <= value <= 100:
-            raise ValueError
-        if name == "saver_minutes" and str(value) not in DELAYS:
             raise ValueError
         return str(value)
     if name not in DIAGNOSTICS:
@@ -306,7 +303,6 @@ class Batch:
         if version == data["app_version"]:
             return
         data["app_version"] = version
-        # This key distinguishes a confirmed change from a 0.3.2 enrollment.
         # Only a still-replayable status needs a timestamp. Never date an open.
         data["version_replay_floor"] = (
             dt_util.as_utc(self.last).isoformat()

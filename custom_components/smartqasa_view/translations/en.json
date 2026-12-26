@@ -110,9 +110,6 @@
       },
       "volume_accessibility": {
         "name": "Accessibility volume"
-      },
-      "volume_assistant": {
-        "name": "Assistant volume"
       }
     },
     "button": {
@@ -158,9 +155,6 @@
       },
       "screen_content": {
         "name": "View display"
-      },
-      "saver_minutes": {
-        "name": "Screensaver delay in minutes"
       },
       "view_channel": {
         "name": "View release channel"
@@ -735,9 +729,6 @@
       },
       "diag_phone_wifi_signal": {
         "name": "Wi-Fi signal strength"
-      },
-      "diag_saver_minutes": {
-        "name": "Screensaver delay"
       },
       "diag_screen_content": {
         "name": "Display state"

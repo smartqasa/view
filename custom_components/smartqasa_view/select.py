@@ -6,13 +6,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .controls import CHANNELS, DELAYS, FREQUENCIES, POWER, SCREENS
+from .controls import CHANNELS, FREQUENCIES, POWER, SCREENS
 from .entity import ViewEntity
 
 OPTIONS = {
     "sensor_update_frequency": list(FREQUENCIES),
     "screen_content": list(SCREENS),
-    "saver_minutes": list(DELAYS),
     "view_channel": list(CHANNELS),
 }
 
@@ -34,7 +33,7 @@ class ViewSelect(ViewEntity, SelectEntity):
     def options(self) -> list[str]:
         # HA only renders a current value included in the options. Modern
         # Portal reports its own saver, but View cannot start it on demand.
-        if self.key == "screen_content" and not self.report.legacy_saver:
+        if self.key == "screen_content":
             if self.available and self.report.values.get(self.key) == "Screensaver":
                 return list(SCREENS)
             return list(POWER)

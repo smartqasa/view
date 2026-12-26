@@ -77,6 +77,8 @@ class Client:
         )
         self.install = sha256(self.public).hexdigest()
         self.ws = None
+        self.subscribed = False
+        self.permissions = {"finder": True, "reboot": False}
 
     @property
     def row(self):
@@ -129,6 +131,19 @@ class Client:
         self.sequence = 0
 
     async def send(self, command, **data):
+        """Send Android's current status contract. Use raw() for deliberate omissions."""
+        if command == "report" and self.subscribed:
+            if isinstance(data.get("status"), dict):
+                data.setdefault("permissions", self.permissions)
+            if (
+                isinstance(grants := data.get("permissions"), dict)
+                and set(grants) == {"finder", "reboot"}
+                and all(type(value) is bool for value in grants.values())
+            ):
+                self.permissions = grants
+        return await self.raw(command, **data)
+
+    async def raw(self, command, **data):
         self.sequence += 1
         await self.ws.send_json(
             {"id": self.sequence, "type": "smartqasa_view/v1/" + command, **data}
@@ -157,10 +172,19 @@ class Client:
         challenge = await self.send("challenge")
         assert challenge["success"], challenge
         assert "device_permissions" in challenge["result"]["features"]
+        if not enroll:
+            extras.setdefault("app_version", self.metadata["app_version"])
+        if subscribe:
+            extras.setdefault("permissions", self.permissions)
+            extras.setdefault("notifications_v1", True)
+            extras.setdefault("notifications_v2", True)
         response = await self.send(
             "open", **self.proof(challenge["result"]["nonce"], enroll, subscribe), **extras
         )
         if response["success"]:
+            self.subscribed = subscribe
+            if subscribe:
+                self.permissions = extras["permissions"]
             assert response["result"]["install_id"] == self.install
             assert set(response["result"]["features"]) == {"kiosk_protection", "device_permissions", "kiosk_mode"}
         await settle(self.lab.hass)

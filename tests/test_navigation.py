@@ -47,11 +47,12 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
             "brightness": 50,
             "volume_media": 30,
             "view_remote_kiosk_protection": True,
+            "view_device_owner": True,
             "view_remote_maintenance": True,
             "dashboard_capture": True,
             "view_remote_updates": False,
         }
-        await tablet.report(**readings, kiosk_protection=False)
+        await tablet.report(**readings, kiosk_protection=False, kiosk_mode=False)
         assert "mobile_app" not in lab.hass.config.components
         base = f"http://127.0.0.1:{unused_tcp_port}"
         tokens = {
@@ -105,7 +106,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                     # Keep this device page open while a version arrives over v1.
                     await firmware("0.1.0-beta.10")
                     readings["view_installed"] = "0.1.0-beta.11"
-                    await tablet.report(**readings, kiosk_protection=False)
+                    await tablet.report(**readings, kiosk_protection=False, kiosk_mode=False)
                     await firmware("0.1.0-beta.11")
                     await playwright.expect(control).not_to_be_checked()
                     await page.get_by_text("Screen capture", exact=True).first.wait_for()
@@ -139,7 +140,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                         echo = await tablet.receive_protection(enable)
                         assert (await tablet.send("confirm", **echo))["success"]
                         assert tablet.state("kiosk_protection").state == ("off" if enable else "on")
-                        await tablet.report(**readings, kiosk_protection=enable)
+                        await tablet.report(**readings, kiosk_protection=enable, kiosk_mode=enable)
                         await playwright.expect(control).to_be_checked(checked=enable)
                 elif client is phone:
                     if mode == "tap":
@@ -154,8 +155,9 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                             for label in choices:
                                 await page.get_by_text(label, exact=True).first.wait_for()
                             await page.get_by_text("Show less", exact=True).first.click()
+                        phone.metadata["app_version"] = "0.1.0-internal.4"
                         await phone.subscribe(
-                            app_version="0.1.0-internal.4",
+                            phone_sensors_v2=True,
                             permissions={"finder": True, "reboot": False},
                         )
                         await firmware("0.1.0-internal.4")
@@ -166,7 +168,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                         header = page.locator("button.battery")
                         await playwright.expect(header).to_have_text("90%")
                         grants = {"finder": True, "reboot": False}
-                        await phone.subscribe(permissions=grants)
+                        await phone.subscribe(permissions=grants, phone_sensors_v2=True)
                         assert (
                             await phone.send(
                                 "report", status=None, retain_battery=True, permissions=grants
@@ -181,7 +183,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                         assert (await phone.send("report", status=None))["success"]
                         await playwright.expect(header).to_have_count(0)
                         # Reopen on a sensor-aware Phone. Reproduce the real background handoff.
-                        await phone.subscribe(permissions=grants)
+                        await phone.subscribe(permissions=grants, phone_sensors_v2=True)
                         selected = {
                             "phone_wifi_connected": True,
                             "phone_wifi_signal": -53,
@@ -197,8 +199,9 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                             battery_level=73,
                             charging=False,
                             phone_sensors=selected,
+                            phone_sensors_v2=True,
                         )
-                        await phone.subscribe(permissions=grants)
+                        await phone.subscribe(permissions=grants, phone_sensors_v2=True)
                         assert (
                             await phone.send(
                                 "report",

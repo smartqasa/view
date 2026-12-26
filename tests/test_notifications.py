@@ -341,20 +341,17 @@ async def test_invalid_payloads_are_never_dispatched(lab):
     assert not lab.view.runtime_data.channels[client.install].pending
 
 
-async def test_mixed_fleet_requires_opt_in_from_every_subscription(lab):
-    client = await lab.register("Mixed fleet")
-    assert not (await client.open(notifications_v1=True))["success"]
-    assert not (await client.open(subscribe=True, notifications_v1=1))["success"]
-    await client.subscribe(notifications_v1=True)
-    previous = await send(client, actions=BUTTONS)
+async def test_invalid_open_cannot_take_over_notification_delivery(lab):
+    client = await lab.register("View")
     await client.subscribe()
-    assert not await act(client, previous)
-    with pytest.raises(HomeAssistantError, match="Update View"):
-        await send(client, "clear_notification", tag="door")
+    previous = await send(client, actions=BUTTONS)
+    other = Client(lab, "View", "Office", "0.1.3-beta.3", client.key)
+    assert not (await other.open(notifications_v1=True))["success"]
+    assert not (await other.open(subscribe=True, notifications_v1=1))["success"]
+    assert not await act(other, previous)
+    assert await act(client, previous)
     await client.call("notify", "send_message", message="Basic")
     assert await client.receipt("notification") == {"message": "Basic"}
-    await client.subscribe(notifications_v1=True)
-    assert await status(client, await send(client))
 
 
 V2 = {"notifications_v1": True, "notifications_v2": True}
@@ -372,36 +369,20 @@ async def dismiss(client, event, **extra):
 async def test_advanced_notifications_negotiate_on_each_subscription(lab):
     client = await lab.register("View")
     for options in (
-        {"notifications_v2": True},
+        {**V2, "notifications_v1": False},
         {**V2, "notifications_v2": 1},
         {**V2, "notifications_v2": False},
         {**V2, "enroll": True},
     ):
         assert not (await client.open(subscribe=True, **options))["success"]
     assert not (await client.open(**V2))["success"]
-    await client.subscribe(notifications_v1=True)
-    legacy = await send(client, tag="door")
-    assert "formatted" not in legacy
-    assert await status(client, legacy)
-    assert not await dismiss(client, legacy)
-    for message, data in (
-        ("command_stop_tts", {}),
-        ("Progress", {"progress": 0}),
-        ("Timer", {"when": 0}),
-        ("Logo", {"icon_url": "/local/icon.png"}),
-        ("Icon", {"notification_icon": "mdi:cellphone"}),
-    ):
-        with pytest.raises(HomeAssistantError, match="Update View"):
-            await send(client, message, **data)
-    assert not lab.view.runtime_data.channels[client.install].pending
     await client.subscribe(**V2)
-    assert not await dismiss(client, legacy)
     event = await send(client, progress=1)
+    assert event["formatted"] is True
     assert await status(client, event)
-    await client.subscribe(notifications_v1=True)
-    assert not await dismiss(client, event)
     await client.subscribe(**V2)
     assert await dismiss(client, event)
+    assert not await dismiss(client, event)
 
 
 async def test_chronometers_icons_and_progress_use_existing_notify_action(lab):
@@ -635,8 +616,6 @@ async def test_device_commands_negotiate_per_android_connection(lab):
     challenge = await client.send("challenge")
     assert "notification_commands_v1" in challenge["result"]["features"]
     for options in (
-        {"notification_commands_v1": True},
-        {"notifications_v1": True, "notification_commands_v1": True},
         {**COMMANDS, "notification_commands_v1": 1},
         {**COMMANDS, "notification_commands_v1": False},
         {**COMMANDS, "enroll": True},
@@ -907,6 +886,7 @@ async def test_unsupported_or_malformed_device_commands_are_not_dispatched(lab):
         ),
         ("command_volume_level", {"command": True, "media_stream": "alarm_stream"}),
         ("command_volume_level", {"command": 10, "media_stream": "media_stream"}),
+        ("command_volume_level", {"command": 10, "media_stream": "assistant_stream"}),
         ("command_volume_level", {"command": 10}),
         ("command_screen_brightness_level", {"command": 0.7}),
         ("command_screen_brightness_level", {"command": "1" * 30}),

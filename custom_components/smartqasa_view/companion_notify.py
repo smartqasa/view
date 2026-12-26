@@ -14,7 +14,7 @@ from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.util import slugify
 
 from .notification_commands import command_payload, is_command
-from .notification_data import ADVANCED, SPECIAL, STOP_TTS, payload
+from .notification_data import SPECIAL, STOP_TTS, payload
 from .transport import target
 
 FIELDS = {
@@ -80,12 +80,6 @@ class CommandAccess:
 
 def send_notification(channel, event, *, key="notify", access=None):
     """Record a bounded receipt for structured messages, including diagnostic tests."""
-    if not channel.notifications_v2 and (
-        event["message"] == STOP_TTS or event["data"].keys() & ADVANCED
-    ):
-        raise HomeAssistantError(
-            "Update View and reconnect to use these notification options."
-        )
     receipt = channel.send(key, event, access=access)
     channel.fleet.notifications.add(channel, receipt, event)
 
@@ -171,10 +165,6 @@ class CompanionAction:
         _, channel = target(
             call.hass, entity.entry, entity.row_id, entity.device_id, "notify"
         )
-        if not channel.notifications:
-            raise HomeAssistantError(
-                "Update View and reconnect to use Companion notifications."
-            )
         if is_command(call.data["message"]):
             event, controls = command_payload(call.data)
             access = CommandAccess(call.context, controls)
@@ -185,9 +175,8 @@ class CompanionAction:
             return
         event = payload(call.data)
         if event["message"] == STOP_TTS:
-            # An older home can send the command name as ordinary diagnostic text.
             event["stop_speech"] = True
-        elif channel.notifications_v2 and event["message"] not in SPECIAL:
+        elif event["message"] not in SPECIAL:
             # Plain notify.send_message also uses structured delivery for diagnostics.
             # Only an explicit Companion request opts into formatting and dismissals.
             event["formatted"] = True

@@ -13,6 +13,10 @@ pytestmark = pytest.mark.asyncio
 OFF = {"finder": False, "reboot": False}
 MANAGED = {
     "display_mode": "Kiosk",
+    "kiosk_mode": True,
+    "view_device_owner": True,
+    "kiosk_protection": True,
+    "view_remote_kiosk_protection": False,
     "view_installed": "0.1.0-beta.10",
     "view_latest": "0.1.0-beta.11",
     "view_channel": "Beta",
@@ -50,7 +54,6 @@ async def test_only_version_on_reconnect_with_reporting_off(lab):
         "installed_app_version",
         "device_permissions",
         "retain_battery",
-        "phone_sensors_v1",
         "phone_sensors_v2",
         "location_v1",
         "notifications_v1",
@@ -90,7 +93,7 @@ async def test_only_version_on_reconnect_with_reporting_off(lab):
 
 async def test_managed_installed_only_and_no_unchanged_writes(lab):
     tablet = await lab.register("managed", version="0.1.0-beta.9")
-    await tablet.subscribe()  # Older client, no version on open.
+    await tablet.subscribe()
     await tablet.report(**MANAGED)
     check(tablet, "0.1.0-beta.10")
     assert tablet.state("diag_view_installed").state == "0.1.0-beta.10"
@@ -117,18 +120,21 @@ async def test_managed_installed_only_and_no_unchanged_writes(lab):
     assert tablet.state("diag_view_installed").state == "unavailable"
 
 
-async def test_legacy_report_socket_and_disabled_diagnostics(lab):
+async def test_only_subscribed_report_socket_and_disabled_diagnostics(lab):
     kiosk = await lab.register("play", version="0.1.0-internal.1")
     await kiosk.subscribe()
     reporter = Client(lab, "ignored", "ignored", "ignored", kiosk.key)
     assert (await reporter.open())["success"]
-    await reporter.report(display_mode="Kiosk", view_installed="0.1.0-internal.2")
+    assert not (await reporter.send("report", status=snapshot("0.1.0-internal.2")))["success"]
+    check(kiosk, "0.1.0-internal.1")
+    await kiosk.subscribe()
+    await kiosk.report(display_mode="Kiosk", view_installed="0.1.0-internal.2")
     check(kiosk, "0.1.0-internal.2")
     ids = kiosk.entities()
     assert "update_view" not in ids
     for key in ("diag_view_installed", "diag_last_check_in"):
         await kiosk.disable(key)
-    await reporter.report(display_mode="Kiosk", view_installed="0.1.0-internal.3")
+    await kiosk.report(display_mode="Kiosk", view_installed="0.1.0-internal.3")
     check(kiosk, "0.1.0-internal.3")
     assert ids == kiosk.entities()
     for key in ("diag_view_installed", "diag_last_check_in"):
@@ -194,7 +200,7 @@ async def test_reconnect_rejects_wrong_owner_key_proof_disabled_and_retired(lab)
     for value in (None, False, "", " ", "0.2.0\n", "9" * 81):
         assert not (await client.open(app_version=value))["success"]
     assert not (await client.open(app_version="0.2.0", permissions=OFF))["success"]
-    assert (await client.open(app_version="unknown", os_version="18", name="ignored"))["success"]
+    assert not (await client.open(app_version="unknown", os_version="18", name="ignored"))["success"]
     check(client, "0.1.0")
     assert client.device.name == "Office" and client.row.data["os_version"] == "17"
     dr.async_get(lab.hass).async_update_device(
@@ -221,8 +227,10 @@ async def test_older_socket_and_delayed_open_cannot_roll_back_another_socket(lab
     assert not (await delayed.send("open", **proof, app_version="0.1.0-beta.9"))["success"]
     for old in (first, delayed):
         assert not (await old.send("report", status=snapshot("0.1.0-beta.10")))["success"]
-        await old.report(display_mode="Kiosk", view_latest="0.1.0-beta.12")
+        if old is first:
+            await old.report(display_mode="Kiosk", view_latest="0.1.0-beta.12")
         check(old, "0.1.0-beta.11")
+    await current.subscribe(app_version="0.1.0-beta.11")
     await current.report(display_mode="Kiosk", view_installed="0.1.0-beta.10")
     check(first, "0.1.0-beta.10")
     assert first.state("push_connected").state == "on"
@@ -267,7 +275,7 @@ async def test_offline_reload_restart_replay_and_wrong_home(release, tmp_path, u
         assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
         await settle(lab.hass)
         check(phone, "0.1.0-internal.4")
-        await phone.subscribe()
+        await phone.subscribe(permissions=OFF, app_version=phone.row.data["app_version"])
         assert not (await phone.send("report", status=previous))["success"]
         await phone.subscribe(app_version="0.1.0-internal.5")
         check(phone, "0.1.0-internal.5")
@@ -277,7 +285,7 @@ async def test_offline_reload_restart_replay_and_wrong_home(release, tmp_path, u
         assert phone.device.id == device and phone.row.subentry_id == row
         assert phone.entities() == ids
         assert phone.state("diag_view_installed").state == "unavailable"
-        await phone.subscribe()
+        await phone.subscribe(permissions=OFF, app_version=phone.row.data["app_version"])
         assert not (await phone.send("report", status=previous))["success"]
         check(phone, "0.1.0-internal.5")
         assert "find_phone" not in phone.entities()

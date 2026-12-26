@@ -31,8 +31,6 @@ from .controls import (
     FINDER,
     IMAGE,
     KIOSK_STATE,
-    PROTECTION,
-    PROTECTION_GRANT,
     SENSOR_UPDATES,
     ConnectionDiagnostics,
     Report,
@@ -73,19 +71,7 @@ PLATFORMS = (
 )
 
 
-# Before these controls became conditional, Core always created Finder and
-# tracker entries. Older clients also advertised controls since retired.
-TABLET_FLAGS = {"diag_dashboard_capture", "diag_view_remote_maintenance"}
-OPTIONAL_ENTITIES = {
-    **dict.fromkeys(TABLET_FLAGS, "binary_sensor"),
-    "find_phone": "button",
-    "stop_ring": "button",
-    "tracker": "device_tracker",
-    "saver_minutes": "select",
-    "diag_saver_minutes": "sensor",
-    "volume_assistant": "number",
-}
-NEW_OPTIONAL = ("saver_minutes", "diag_saver_minutes", "volume_assistant")
+OPTIONAL_ENTITIES = {"find_phone": "button", "stop_ring": "button", "tracker": "device_tracker"}
 
 
 def _default_phone_options(item):
@@ -155,16 +141,6 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     camera_popup.register(hass)
     managed.register(hass)
     await setup_resources(hass)
-    return True
-
-
-async def async_migrate_entry(hass, entry):
-    """Discard only the old View shortcuts. Never claim, copy or delete another owner's devices."""
-    if entry.version != 1:
-        return False
-    for row_id in list(entry.subentries):
-        hass.config_entries.async_remove_subentry(entry, row_id)
-    hass.config_entries.async_update_entry(entry, version=2, data={})
     return True
 
 
@@ -239,8 +215,16 @@ class Fleet:
             (r for r in self.entry.subentries.values() if r.unique_id == install), None
         )
 
+    @staticmethod
+    def native(row):
+        """Never reinterpret stored registration choices as live control grants."""
+        return (
+            row.subentry_type == "registration"
+            and not row.data.keys() & {"maintenance", "capture", "finder", "reboot"}
+        )
+
     def device(self, row):
-        if row is None:
+        if row is None or not self.native(row):
             return None
         device = dr.async_get(self.hass).async_get_device_by_identifier(
             (DOMAIN, row.unique_id), self.entry.entry_id
@@ -274,7 +258,6 @@ class Fleet:
                     **meta,
                     "owner": owner,
                     "default_title": meta["name"],
-                    "review_optional": sorted(NEW_OPTIONAL),
                 }
             ),
         )
@@ -307,6 +290,8 @@ class Fleet:
             async_track_time_interval(self.hass, self.schedule, timedelta(seconds=10))
         )
         for row in self.entry.subentries.values():
+            if not self.native(row):
+                continue
             self.batches[row.unique_id] = Batch.from_registration(row.data)
             if not self.device(row):
                 self._create(row)
@@ -348,28 +333,10 @@ class Fleet:
         if not self._stopped and not self._pending:
             self._pending = self.hass.loop.call_soon(self._refresh)
 
-    @staticmethod
-    def _capabilities(data):
-        # Retain the entities a 0.3.0/1 registration already had, even offline.
-        # These identifiers can never authorize a command.
-        groups = set(data.get("control_groups", ()))
-        if data.get("maintenance") is True:
-            groups.add("maintenance")
-        if data.get("capture") is True and "dashboard_capture" in data.get("known", ()):
-            groups.add("capture")
-        if (
-            "control_groups" not in data
-            and data["platform"] == "Android"
-            and "view_remote_updates" in data.get("known", ())
-        ):
-            groups.add("managed")
-        return groups
-
     def report(self, row):
         install = row.unique_id
         batch = self.batches.get(install)
         values = dict(batch.current()) if batch else {}
-        legacy_saver = "saver_minutes" in values
         session = self.channels.get(install)
         connected = bool(session and session.valid())
         # An earlier subscription's status cannot arm a replacement socket.
@@ -416,7 +383,7 @@ class Fleet:
             connected=connected,
             known=set(row.data.get("known", ())),
             values=values,
-            capabilities=self._capabilities(row.data),
+            capabilities=set(row.data.get("control_groups", ())),
             location=batch.position if batch else None,
             zone_ids=batch.zone_ids if batch else None,
             tracking_state=state,
@@ -433,7 +400,6 @@ class Fleet:
             ),
             image_enabled=image is None or image.linked,
             retained=dict(batch.retained) if batch else {},
-            legacy_saver=legacy_saver,
             reading_times=batch.reading_times(
                 self.entry.options.get("every_report", False)
             )
@@ -446,10 +412,12 @@ class Fleet:
         batch = self.batches.setdefault(session.install_id, Batch())
         channel = self.channels.get(session.install_id)
         row = self.entry.subentries[session.row_id]
-        if "permissions" in msg and (
-            session is not channel or not session.permissions_supported
-        ):
+        if session is not channel and ("permissions" in msg or msg.get("status") is not None):
+            # One-shot sockets may carry location, background samples or withdrawals only.
             raise ValueError
+        if session is channel and "status" in msg and "permissions" not in msg:
+            # A withdrawal may omit the grants. Never renew authority by omission.
+            msg = {**msg, "permissions": None}
         previous_permissions = channel.permissions if channel else None
         refresh = bool(
             msg.keys()
@@ -539,22 +507,16 @@ class Fleet:
                 if "address" in location:
                     phone.reading("phone_geocoded_location", location["address"])
             readings = {}
-            supported = phone.PHONE_V1
             if isinstance(status, dict) and "phone_sensors" in status:
-                if (
-                    session is not channel
-                    or not session.permissions_supported
-                    or status.get("display_mode") != "Phone"
-                    or row.data["platform"] != "Android"
-                ):
+                if not session.phone_sensors or status.get("display_mode") != "Phone":
                     raise ValueError
                 status = dict(status)
                 extra = status.pop("phone_sensors")
-                if "phone_sensors_v2" in status:
-                    if status.pop("phone_sensors_v2") is not True:
-                        raise ValueError
-                    supported = phone.PHONE_READINGS
-                if not isinstance(extra, dict) or not extra.keys() <= supported:
+                if (
+                    status.pop("phone_sensors_v2", None) is not True
+                    or not isinstance(extra, dict)
+                    or not extra.keys() <= phone.PHONE_READINGS
+                ):
                     raise ValueError
                 # A rejected reading can never expand a grant. Validate the
                 # selection and its ordering independently of sibling values.
@@ -579,6 +541,8 @@ class Fleet:
                 # A superseded socket cannot undo a newer signed version, even
                 # with a later client clock. Other partial reports remain valid.
                 raise ValueError
+            if status is not None and not isinstance(msg.get("permissions"), dict):
+                raise ValueError
             if "permissions" in msg:
                 grants = (
                     read_permissions(msg["permissions"])
@@ -591,7 +555,6 @@ class Fleet:
                 and status is None
                 and session is channel
                 and not session.reported
-                and session.permissions_supported
                 and isinstance(msg.get("permissions"), dict)
                 and "reboot" not in grants
             ):
@@ -655,7 +618,7 @@ class Fleet:
                     batch.restrict_readings(data, PHONE_CORE | keep)
                     if "phone_sensors" in data:
                         self._phone_choices(
-                            row, data, remaining, session.device_id, False
+                            row, data, remaining, session.device_id
                         )
                     if data != row.data:
                         batch.reading_source = session.order
@@ -737,16 +700,12 @@ class Fleet:
             kiosk = batch.values.get("display_mode") == "Kiosk"
             if channel:
                 if status is not None:
-                    channel.phone_mode = not kiosk
+                    channel.phone_mode = session.phone_sensors or not kiosk
                     if channel.phone_mode:
                         self.managed.detach(channel)
-                # Older clients may report on a separate signed socket.
-                if kiosk and (
-                    not (channel.permissions_supported or channel.camera_popup)
-                    or (
-                        session is channel
-                        and batch.last >= channel.opened - timedelta(seconds=30)
-                    )
+                if (
+                    kiosk and session is channel and not channel.phone_mode
+                    and batch.last >= channel.opened - timedelta(seconds=30)
                 ):
                     channel.admin_stamp = batch.last
                 if not channel.admin_stamp or "view_remote_updates" not in batch.values:
@@ -754,9 +713,8 @@ class Fleet:
             if (
                 session is channel
                 and row.data["platform"] == "Android"
-                and kiosk
-                and {PROTECTION, PROTECTION_GRANT} <= batch.values.keys()
-                and batch.last >= session.opened - timedelta(seconds=30)
+                and session.admin_stamp
+                and KIOSK_STATE <= batch.values.keys()
             ):
                 session.protection_stamp = batch.last
             else:
@@ -799,14 +757,14 @@ class Fleet:
                     batch.update_readings(data, readings, partial=heartbeat)
                 if selected is not None:
                     self._phone_choices(
-                        row, data, selected, session.device_id, status is not None
+                        row, data, selected, session.device_id
                     )
                 if status is not None:
                     data["phone_personal"] = not kiosk
             batch.record_version(
                 data, session.order, batch.values.get("view_installed")
             )
-            groups = self._capabilities(data)
+            groups = set(data.get("control_groups", ()))
             if kiosk:
                 if "view_remote_maintenance" in batch.values:
                     groups.add("maintenance")
@@ -827,7 +785,6 @@ class Fleet:
                 self.hass.config_entries.async_update_subentry(
                     self.entry, row, data=data
                 )
-        self._review_optional(session, msg)
         if refresh:
             # Even a second report in this loop turn cannot undo revocation.
             self._invalidate(
@@ -859,7 +816,7 @@ class Fleet:
             batch.sample_order = max(batch.sample_order, session.order)
             if sensors.retain is not None and "phone_sensors" in data:
                 batch.restrict_readings(data, PHONE_CORE | sensors.retain)
-                self._phone_choices(row, data, sensors.retain, session.device_id, False)
+                self._phone_choices(row, data, sensors.retain, session.device_id)
             keys = sensors.readings.keys() & (
                 BATTERY | {"last_check_in", "interactive"}
             )
@@ -871,23 +828,15 @@ class Fleet:
             return self.entry.subentries[session.row_id]
         return row
 
-    def _phone_choices(self, row, data, selected, device_id, foreground):
+    def _phone_choices(self, row, data, selected, device_id):
         """Match Android choices to HA's disabled list. Respect per-entity user overrides."""
         previous = set(data.get("phone_sensors", ()))
         data["phone_sensors"] = sorted(selected)
-        retry = set()
-        if foreground and not data.get("reviewed_phone_choices"):
-            # 0.4.3 skipped deselection on homes with Core's automatic exposure
-            # metadata. Retry only those rows once. Later manual enables win.
-            retry = (
-                (phone.PHONE_V1 & set(row.data.get("known", ()))) - previous - selected
-            )
-            data["reviewed_phone_choices"] = True
-        if previous == selected and not retry:
+        if previous == selected:
             return
         registry = er.async_get(self.hass)
         disabled = er.RegistryEntryDisabler.INTEGRATION
-        for key in (previous ^ selected) | retry:
+        for key in previous ^ selected:
             if data.get(tracking.FEATURE) and key in tracking.ACCURACY:
                 continue
             domain = "binary_sensor" if key in phone.PHONE_BINARY else "sensor"
@@ -908,114 +857,14 @@ class Fleet:
                 self.entities.pop(uid, None)
             elif (
                 key not in selected
-                and (key not in retry or _default_phone_options(item))
                 and stock_entity(item, row, device_id, phone_diagnostic=True)
             ):
                 registry.async_update_entity(eid, disabled_by=disabled)
 
-    def identify_phone(self, session):
-        """Retire old tablet flags on identification even with status sharing off."""
-        self._review_optional(session, {}, identified_phone=True)
-
-    def _review_optional(self, session, msg, *, identified_phone=False):
-        """Fold stock, superseded entities once. Never infer consent from silence."""
-        row = self.entry.subentries[session.row_id]
-        pending = set(row.data.get("review_optional", OPTIONAL_ENTITIES))
-        review_phone = not row.data.get("reviewed_phone_flags")
-        status = msg.get("status")
-        live = self.channels.get(session.install_id) is session
-        foreground = live and status is not None
-        phone_report = (foreground and status["display_mode"] == "Phone") or (
-            live and identified_phone
-        )
-        retry_phone = phone_report and not row.data.get("reviewed_phone_exposure")
-        if review_phone:
-            pending.update(TABLET_FLAGS)
-        if retry_phone:
-            pending.update(TABLET_FLAGS)
-        folded = dict(row.data.get("folded_optional", {}))
-        if not pending and not folded:
-            return
-        decisions = {}
-        if foreground or phone_report:
-            decisions.update(dict.fromkeys(TABLET_FLAGS, not phone_report))
-        if (
-            live
-            and isinstance(msg.get("permissions"), dict)
-            and (msg["permissions"]["finder"] or foreground)
-        ):
-            decisions.update(dict.fromkeys(FINDER, msg["permissions"]["finder"]))
-        if "location" in msg and (msg["location"] is not None or foreground):
-            decisions["tracker"] = msg["location"] is not None
-        if foreground and status["display_mode"] == "Kiosk":
-            if "saver_minutes" in status:
-                if "saver_minutes" in folded or "diag_saver_minutes" in folded:
-                    decisions.update(saver_minutes=True, diag_saver_minutes=True)
-            elif {"brightness", "screen_content", "keep_awake"} <= status.keys():
-                decisions.update(saver_minutes=False, diag_saver_minutes=False)
-            if "volume_assistant" in status:
-                decisions["volume_assistant"] = False
-
-        registry = er.async_get(self.hass)
-        disabled = er.RegistryEntryDisabler.INTEGRATION
-        for key, available in decisions.items():
-            if key not in pending and key not in folded:
-                continue
-            uid = f"{row.unique_id}_{key}"
-            eid = registry.async_get_entity_id(OPTIONAL_ENTITIES[key], DOMAIN, uid)
-            item = registry.async_get(eid) if eid else None
-            if key in folded:
-                # Restore only our own entry. Core coalesces enables into one
-                # delayed reload. Manual re-enables win, including after restart.
-                if (
-                    item
-                    and item.id == folded[key]
-                    and item.disabled_by is disabled
-                    and item.config_entry_id == self.entry.entry_id
-                    and item.config_subentry_id == session.row_id
-                    and item.device_id == session.device_id
-                ):
-                    if not available:
-                        continue
-                    registry.async_update_entity(eid, disabled_by=None)
-                del folded[key]
-            elif (
-                not available
-                and item
-                and item.config_entry_id == self.entry.entry_id
-                and (
-                    key not in TABLET_FLAGS
-                    or review_phone
-                    or _default_phone_options(item)
-                )
-                and stock_entity(
-                    item,
-                    row,
-                    session.device_id,
-                    phone_diagnostic=phone_report and key in TABLET_FLAGS,
-                )
-                and not (key in FINDER and "finder" in row.data)
-            ):
-                registry.async_update_entity(eid, disabled_by=disabled)
-                if key != "volume_assistant":
-                    folded[key] = item.id
-            pending.discard(key)
-        data = {**row.data, "review_optional": sorted(pending)}
-        if (foreground or phone_report) and review_phone:
-            data["reviewed_phone_flags"] = True
-        if retry_phone:
-            data["reviewed_phone_exposure"] = True
-        if folded:
-            data["folded_optional"] = folded
-        else:
-            data.pop("folded_optional", None)
-        if data != row.data:
-            self.hass.config_entries.async_update_subentry(self.entry, row, data=data)
-
     def _first_use(self, row, report, keys):
         """Delay optional entity creation, preserving all existing IDs even when offline."""
         registry = er.async_get(self.hass)
-        for key in FINDER | {"tracker", "volume_assistant"}:
+        for key, domain in OPTIONAL_ENTITIES.items():
             if key not in keys or (key in FINDER and report.allows(key)):
                 continue
             if key == "tracker" and (
@@ -1024,7 +873,7 @@ class Fleet:
                 continue
             uid = f"{row.unique_id}_{key}"
             if uid not in self.entities and not registry.async_get_entity_id(
-                OPTIONAL_ENTITIES[key], DOMAIN, uid
+                domain, DOMAIN, uid
             ):
                 keys.discard(key)
 
@@ -1096,12 +945,8 @@ class Fleet:
             device = devices[install]
             if not device:
                 continue
-            # Reconcile before attaching entities. A 0.3.2 row only knows enrollment
-            # metadata until this registration actually confirms an installed build.
-            batch = self.batches.get(install)
             if (
-                ("version_replay_floor" in row.data or (batch and batch.version_source))
-                and is_app_version(row.data["app_version"])
+                is_app_version(row.data["app_version"])
                 and device.sw_version != (version := software_version(row.data))
             ):
                 device = dr.async_get(self.hass).async_update_device(
@@ -1153,5 +998,10 @@ class Fleet:
         self.notifications.prune(self)
         registry = er.async_get(self.hass)
         for item in er.async_entries_for_config_entry(registry, self.entry.entry_id):
-            if item.platform == DOMAIN and item.unique_id not in current:
+            if item.platform != DOMAIN or item.unique_id in current:
+                continue
+            # Unsupported registrations stay inert. Their registry preferences
+            # belong to the user and must survive until the registration is removed.
+            row = self.entry.subentries.get(item.config_subentry_id)
+            if row is None or self.native(row):
                 registry.async_remove(item.entity_id)

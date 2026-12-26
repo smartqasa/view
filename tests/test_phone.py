@@ -35,12 +35,12 @@ async def register(lab):
     client = await lab.register(
         "personal", name="Test Phone", version=DEFAULTS["view_installed"]
     )
-    await client.subscribe(permissions=PERMISSIONS)
+    await client.subscribe(phone_sensors_v2=True, permissions=PERMISSIONS)
     return client
 
 
 async def pause(client, keys):
-    await client.subscribe(permissions=PERMISSIONS)
+    await client.subscribe(phone_sensors_v2=True, permissions=PERMISSIONS)
     assert (
         await client.send(
             "report",
@@ -86,7 +86,7 @@ async def test_background_retains_time_not_access_across_reload(
     async with run_core(release, tmp_path, unused_tcp_port) as first:
         a = await register(first)
         sent = dt_util.utcnow().isoformat()
-        await a.report(**DEFAULTS, last_check_in=sent, phone_sensors=EXTRA)
+        await a.report(**DEFAULTS, last_check_in=sent, phone_sensors_v2=True, phone_sensors=EXTRA)
         check(a, sent)
         assert "last check-in" in a.state("diag_interactive").name.lower()
         ids = a.entities()
@@ -131,19 +131,19 @@ async def test_background_retains_time_not_access_across_reload(
 async def test_expiry_and_new_firmware_never_invent_a_sample(lab):
     client = await register(lab)
     sent = dt_util.utcnow().isoformat()
-    await client.report(**DEFAULTS, last_check_in=sent, phone_sensors=EXTRA)
+    await client.report(**DEFAULTS, last_check_in=sent, phone_sensors_v2=True, phone_sensors=EXTRA)
     fleet = lab.view.runtime_data
     fleet.batches[client.install].last -= timedelta(minutes=8)
     fleet.schedule()
     await settle(lab.hass)
     check(client, sent)
-    await client.subscribe(permissions=PERMISSIONS, app_version="0.1.0-internal.8")
+    await client.subscribe(phone_sensors_v2=True, permissions=PERMISSIONS, app_version="0.1.0-internal.8")
     assert client.device.sw_version.endswith("0.1.0-internal.8")
     assert client.state("diag_view_installed").state == "unavailable"
     assert client.state("diag_phone_wifi_signal").attributes["reported_at"] == sent
     await client.report(
         **{**DEFAULTS, "view_installed": "0.1.0-internal.8"},
-        phone_sensors={**EXTRA, "phone_wifi_signal": None},
+        phone_sensors_v2=True, phone_sensors={**EXTRA, "phone_wifi_signal": None},
     )
     assert client.state("diag_view_installed").state == "0.1.0-internal.8"
     assert client.state("diag_phone_wifi_signal").state == "unavailable"
@@ -152,145 +152,29 @@ async def test_expiry_and_new_firmware_never_invent_a_sample(lab):
 
 async def test_phone_choice_switches_respect_manual_overrides(lab):
     client = await register(lab)
-    await client.report(**DEFAULTS, phone_sensors={})
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors={})
     ids = client.entities()
     registry = er.async_get(lab.hass)
     key = "diag_phone_power_save"
     assert registry.async_get(ids[key]).disabled
-    await client.report(**DEFAULTS, phone_sensors={"phone_power_save": True})
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors={"phone_power_save": True})
     assert not registry.async_get(ids[key]).disabled
     assert client.state(key).state == "on"
     await pause(client, ["phone_power_save"])
     assert await lab.hass.config_entries.async_reload(lab.view.entry_id)
     await settle(lab.hass)
     assert client.state(key).state == "on"
-    await client.subscribe(permissions=PERMISSIONS)
-    await client.report(**DEFAULTS, phone_sensors={"phone_power_save": False})
+    await client.subscribe(phone_sensors_v2=True, permissions=PERMISSIONS)
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors={"phone_power_save": False})
     assert client.state(key).state == "off"
     await pause(client, [])
     assert "phone_power_save" not in client.row.data["phone_restore"]
     assert registry.async_get(ids[key]).disabled
     assert client.entities() == ids
     registry.async_update_entity(ids[key], disabled_by=er.RegistryEntryDisabler.USER)
-    await client.report(**DEFAULTS, phone_sensors={"phone_power_save": True})
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors={"phone_power_save": True})
     assert registry.async_get(ids[key]).disabled_by is er.RegistryEntryDisabler.USER
     assert client.state(key) is None
-
-
-async def test_legacy_stock_cleanup_is_reversible_and_preserves_ids(lab):
-    client = await register(lab)
-    # Old clients sent two always-false Kiosk fields on every Phone report.
-    legacy = dict(DEFAULTS, dashboard_capture=False, view_remote_maintenance=False)
-    row = client.row
-    lab.hass.config_entries.async_update_subentry(
-        lab.view, row, data={**row.data, "known": sorted(legacy), "review_optional": []}
-    )
-    await settle(lab.hass)
-    registry = er.async_get(lab.hass)
-    ids = client.entities()
-    stock = ids["diag_dashboard_capture"]
-    custom = ids["diag_view_remote_maintenance"]
-    registry.async_update_entity(custom, name="Custom")
-    await client.report(**legacy)
-    assert registry.async_get(stock).disabled
-    assert not registry.async_get(custom).disabled
-    assert registry.async_get(custom).name == "Custom"
-    await client.report(
-        display_mode="Kiosk", dashboard_capture=False, view_remote_maintenance=False
-    )
-    assert not registry.async_get(stock).disabled
-    assert client.entities()["diag_dashboard_capture"] == stock
-
-
-async def test_phone_upgrade_retries_only_automatic_assistant_defaults_once(lab):
-    """Recreate 0.4.3's saved review and Core's startup exposure bookkeeping."""
-    client = await register(lab)
-    registry = er.async_get(lab.hass)
-    stock = "diag_dashboard_capture"
-    custom = "diag_view_remote_maintenance"
-    optional = "diag_phone_power_save"
-    overridden = "diag_phone_wifi_enabled"
-    explicitly_enabled = "diag_phone_wifi_connected"
-    renamed = "diag_phone_volume_alarm"
-    hidden = "diag_phone_volume_media"
-    user_off = "diag_phone_volume_ring"
-    await client.report(
-        **DEFAULTS,
-        phone_sensors={
-            "phone_power_save": True,
-            "phone_wifi_enabled": True,
-            "phone_wifi_connected": False,
-            "phone_volume_alarm": 40,
-            "phone_volume_media": 10,
-            "phone_volume_ring": 90,
-        },
-    )
-    row = client.row
-    data = dict(row.data)
-    data["known"] = sorted(
-        set(data["known"]) | {"dashboard_capture", "view_remote_maintenance"}
-    )
-    data["phone_sensors"] = []
-    data["known"] = sorted(
-        set(data["known"])
-        | {
-            "phone_power_save",
-            "phone_wifi_enabled",
-            "phone_wifi_connected",
-            "phone_volume_alarm",
-            "phone_volume_media",
-            "phone_volume_ring",
-        }
-    )
-    data.pop("reviewed_phone_choices")
-    data.pop("reviewed_phone_exposure")
-    lab.hass.config_entries.async_update_subentry(lab.view, row, data=data)
-    await settle(lab.hass)
-    ids = client.entities()
-    for key in (stock, custom, optional, overridden, renamed, hidden):
-        for assistant in ("conversation", "cloud.alexa", "cloud.google_assistant"):
-            assert not async_should_expose(lab.hass, assistant, ids[key])
-            assert registry.async_get(ids[key]).options[assistant] == {
-                "should_expose": False
-            }
-    registry.async_update_entity_options(
-        ids[custom], "conversation", {"should_expose": True}
-    )
-    registry.async_update_entity_options(
-        ids[overridden], "custom", {"should_expose": False}
-    )
-    registry.async_update_entity(ids[renamed], name="My alarm")
-    registry.async_update_entity(ids[hidden], hidden_by=er.RegistryEntryHider.USER)
-    registry.async_update_entity(
-        ids[user_off], disabled_by=er.RegistryEntryDisabler.USER
-    )
-    await client.report(**DEFAULTS, phone_sensors={})
-    for key in (stock, optional):
-        assert (
-            registry.async_get(ids[key]).disabled_by
-            is er.RegistryEntryDisabler.INTEGRATION
-        )
-        assert registry.async_get(ids[key]).options["conversation"] == {
-            "should_expose": False
-        }
-        registry.async_update_entity(ids[key], disabled_by=None)
-    await client.report(**DEFAULTS, phone_sensors={})
-    assert client.entities() == ids
-    for key in (
-        stock,
-        custom,
-        optional,
-        overridden,
-        renamed,
-        hidden,
-        explicitly_enabled,
-    ):
-        assert not registry.async_get(ids[key]).disabled
-    assert (
-        registry.async_get(ids[user_off]).disabled_by is er.RegistryEntryDisabler.USER
-    )
-    assert registry.async_get(ids[renamed]).name == "My alarm"
-    assert registry.async_get(ids[hidden]).hidden
 
 
 async def test_future_phone_deselection_accepts_only_exact_core_defaults(lab):
@@ -301,7 +185,7 @@ async def test_future_phone_deselection_accepts_only_exact_core_defaults(lab):
         "phone_wifi_enabled": True,
         "phone_wifi_connected": True,
     }
-    await client.report(**DEFAULTS, phone_sensors=selected)
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors=selected)
     ids = client.entities()
     exact = ids["diag_phone_power_save"]
     extra = ids["diag_phone_wifi_enabled"]
@@ -311,7 +195,7 @@ async def test_future_phone_deselection_accepts_only_exact_core_defaults(lab):
         extra, "conversation", {"should_expose": False, "x": 1}
     )
     registry.async_update_entity_options(numeric, "conversation", {"should_expose": 0})
-    await client.report(**DEFAULTS, phone_sensors={})
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors={})
     assert registry.async_get(exact).disabled_by is er.RegistryEntryDisabler.INTEGRATION
     assert not registry.async_get(extra).disabled
     assert not registry.async_get(numeric).disabled
@@ -334,17 +218,17 @@ async def test_invalid_phone_extension_never_opens_controls(lab, bad):
             DEFAULTS,
             last_check_in=dt_util.utcnow().isoformat(),
             display_mode=mode,
-            phone_sensors=sensors,
+            phone_sensors_v2=True, phone_sensors=sensors,
         )
         assert not (await client.send("report", status=status))["success"]
-    assert not any(k.startswith("diag_") for k in client.entities())
+    assert not any(client.state(k) for k in client.entities() if k.startswith("diag_"))
     reporter = Client(lab, "other", "Model", "Demo", client.key)
     assert (await reporter.open())["success"]
     assert not (
         await reporter.send("report", status={**status, "display_mode": "Phone"})
     )["success"]
-    await client.report(**DEFAULTS, phone_sensors=EXTRA)
-    await client.subscribe(permissions=PERMISSIONS)
+    await client.report(**DEFAULTS, phone_sensors_v2=True, phone_sensors=EXTRA)
+    await client.subscribe(phone_sensors_v2=True, permissions=PERMISSIONS)
     assert not (
         await client.send(
             "report",

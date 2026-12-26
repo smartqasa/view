@@ -80,7 +80,7 @@ async def uploader(client):
 async def test_frequency_controls_follow_authorized_app_only(lab, profile):
     client = await lab.register(profile)
     personal = profile == "personal"
-    await client.subscribe(permissions=GRANTS)
+    await client.subscribe(permissions=GRANTS, **({"phone_sensors_v2": True} if personal else {}))
     assert FREQUENCY not in client.entities()
     body = PHONE if personal else TABLET
     if profile == "managed":

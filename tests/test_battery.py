@@ -49,8 +49,12 @@ async def test_battery_outlives_authority_and_updates_at_both_limits(lab, mode):
         view_installed="0.1.0-beta.11",
         view_remote_maintenance=True,
         view_remote_updates=True,
-        kiosk_protection=True,
-        view_remote_kiosk_protection=True,
+        **({
+            "kiosk_protection": True,
+            "view_remote_kiosk_protection": True,
+            "kiosk_mode": True,
+            "view_device_owner": True,
+        } if mode == "Kiosk" else {}),
     )
     check(client, 0, True, sent)
     ids = client.entities()
@@ -110,6 +114,7 @@ async def test_background_reconnect_withdrawal_and_restoration(release, tmp_path
         }
         await a.subscribe(permissions=OFF)
         await a.report(**report)
+        await b.subscribe(permissions=OFF)
         await b.report(display_mode="Kiosk", battery_level=88, charging=True, last_check_in=sent)
         await a.subscribe(permissions=OFF)
         assert (await a.send("report", **PAUSE))["success"]
@@ -210,13 +215,15 @@ async def test_only_valid_background_handshake_can_retain(lab):
     withdrawn(client)
 
 
-async def test_legacy_reporter_and_stale_or_invalid_replacements(lab):
-    client = await lab.register("legacy")
+async def test_one_shot_reporter_and_stale_or_invalid_replacements(lab):
+    client = await lab.register("battery")
     reporter = Client(lab, "ignored", "ignored", "ignored", client.key)
     assert (await reporter.open())["success"]
     when = dt_util.utcnow().isoformat()
-    await reporter.report(display_mode="Phone", battery_level=12, charging=True, last_check_in=when)
+    status = {"display_mode": "Phone", "battery_level": 12, "charging": True, "last_check_in": when}
+    assert not (await reporter.send("report", status=status))["success"]
     await client.subscribe()
+    await client.report(**status)
     assert (await client.send("report", location=None))["success"]
     await settle(lab.hass)
     check(client, 12, True, when)
@@ -232,9 +239,9 @@ async def test_legacy_reporter_and_stale_or_invalid_replacements(lab):
             "battery_level": 45,
             "charging": False,
         }
-        assert not (await reporter.send("report", status={**invalid, **fields}))["success"]
+        assert not (await client.send("report", status={**invalid, **fields}))["success"]
         await settle(lab.hass)
         check(client, 12, True, when)
     assert (await client.send("report", status=None))["success"]
-    await reporter.report(display_mode="Phone", battery_level=45, charging=False)
+    assert not (await reporter.send("report", status=status))["success"]
     withdrawn(client)

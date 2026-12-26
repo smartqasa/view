@@ -176,9 +176,8 @@ async def test_only_confirmed_posted_result_advances_last_notification(lab):
 async def test_test_button_rechecks_peers_and_cancels_on_revocation(lab, monkeypatch):
     client = await lab.register("Android")
     await client.subscribe()
-    await report(client)
+    await report(client, dict(DIAGNOSTICS, notifications=False))
     assert client.state(TEST).state == "unavailable"
-    await client.subscribe(notifications_v1=True)
     await report(client)
     owner = await lab.hass.auth.async_get_owner()
     permissions = type(owner.permissions)

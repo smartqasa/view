@@ -94,7 +94,7 @@ class Notifications:
         sent[receipt] = Delivery(
             order=session.order,
             test=session.pending[receipt][0] == "test_notification",
-            dismissible=session.notifications_v2 and event.get("formatted") is True,
+            dismissible=event.get("formatted") is True,
             device_id=session.device_id,
             tag=tag,
             channel=channel,
@@ -136,7 +136,6 @@ class Notifications:
             or not entity
             or not entity.linked
             or fleet.channels.get(session.install_id) is not session
-            or not session.notifications
             or not session.valid()
         ):
             return False
@@ -176,8 +175,7 @@ class Notifications:
         elif msg["type"] == PREFIX + "notification_cleared":
             # Only an originally negotiated notification Android reported as posted.
             if (
-                not session.notifications_v2
-                or not item.dismissible
+                not item.dismissible
                 or item.status is not None
                 or now >= item.deadline
             ):

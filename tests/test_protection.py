@@ -15,7 +15,13 @@ pytestmark = pytest.mark.asyncio
 
 KEY = "kiosk_protection"
 GRANT = "view_remote_kiosk_protection"
-KIOSK = {"display_mode": "Kiosk", KEY: False, GRANT: True}
+KIOSK = {
+    "display_mode": "Kiosk",
+    KEY: False,
+    GRANT: True,
+    "kiosk_mode": False,
+    "view_device_owner": True,
+}
 
 
 @pytest_asyncio.fixture
@@ -29,7 +35,8 @@ async def kiosk(lab):
     assert lab.operator.is_admin and not lab.tablet_user.is_admin
     await lab.setup()
     client = Client(lab, "Office", "Pixel Tablet", "Demo")
-    result = await client.open(enroll=True, subscribe=True)
+    assert (await client.open(enroll=True))["success"]
+    result = await client.open(subscribe=True)
     assert KEY in result["result"]["features"]
     await client.report(**KIOSK)
     assert client.row.data["owner"] == lab.tablet_user.id
@@ -70,7 +77,7 @@ async def test_live_admin_switch_requires_fresh_result_and_nonadmin_receiver(kio
         assert (await kiosk.send("confirm", **echo))["success"]
         assert not (await kiosk.send("confirm", **echo))["success"]
         assert kiosk.state(KEY).state == before and not task.done()
-        await kiosk.report(**{**KIOSK, KEY: enable})
+        await kiosk.report(**{**KIOSK, KEY: enable, "kiosk_mode": enable})
         await task
         assert kiosk.state(KEY).state == kiosk.state("diag_" + KEY).state == after
         assert kiosk.state("diag_display_mode").state == "Kiosk"
@@ -221,15 +228,20 @@ async def test_only_supported_android_subscription_can_enable_protection(lab):
     for data in (
         {"display_mode": "Kiosk", GRANT: True},
         {"display_mode": "Kiosk", KEY: True},
-        {**KIOSK, "display_mode": "Phone"},
+        {"display_mode": "Phone", KEY: False, GRANT: True},
     ):
         await legacy.report(**data)
         assert KEY not in legacy.entities()
     for client_type, platform, subscribe in (("apple", "iOS", True), ("status", "Android", False)):
         client = Client(lab, client_type, "Model", "Development")
         client.metadata["platform"] = platform
-        assert (await client.open(enroll=True, subscribe=subscribe))["success"]
-        await client.report(**KIOSK)
+        assert (await client.open(enroll=True))["success"]
+        if subscribe:
+            await client.subscribe()
+            await client.report(**KIOSK)
+        else:
+            status = {**KIOSK, "last_check_in": dt_util.utcnow().isoformat()}
+            assert not (await client.send("report", status=status))["success"]
         assert KEY not in client.entities()
     client = await lab.register("dated")
     await client.subscribe()
@@ -264,7 +276,7 @@ async def test_location_does_not_refresh_or_revoke_a_grant_and_periodic_report_i
     assert not task.done() and kiosk.state("diag_last_check_in").state == stamp
     assert (await kiosk.send("confirm", **echo))["success"]
     assert kiosk.state(KEY).state == "off" and not task.done()
-    await kiosk.report(**{**KIOSK, KEY: True})
+    await kiosk.report(**{**KIOSK, KEY: True, "kiosk_mode": True})
     await task
     # A local change before authorization supersedes a pending remote operation.
     task, echo = await dispatch(kiosk, "turn_off")
@@ -285,7 +297,7 @@ async def test_revocation_cancels_before_and_after_confirmation(kiosk, after_ack
         (kiosk, {"display_mode": "Kiosk", KEY: True}),
         (kiosk, {"display_mode": "Kiosk", GRANT: True}),
         (kiosk, None),
-        (reporter, {**KIOSK, KEY: True}),
+        (reporter, None),
     ):
         task, echo = await dispatch(kiosk)
         if after_ack:
@@ -356,7 +368,7 @@ async def test_delivery_timeout_no_retry_and_no_report_no_success(kiosk, monkeyp
     assert kiosk.state(KEY).state == "unavailable"
     await silent(kiosk)
     # Late telemetry may reflect real local protection but cannot replay the expired grant.
-    await kiosk.report(**{**KIOSK, KEY: True})
+    await kiosk.report(**{**KIOSK, KEY: True, "kiosk_mode": True})
     assert kiosk.state(KEY).state == "on"
     assert not (await kiosk.send("confirm", **echo))["success"]
 
@@ -438,6 +450,7 @@ async def test_standard_and_provisioned_confirmation(kiosk, owner):
     {"view_device_owner": True, "kiosk_mode": False, KEY: True},
 ])
 async def test_reject_partial_and_inconsistent_protection(kiosk, change):
-    status = {**KIOSK, **change, "last_check_in": dt_util.utcnow().isoformat()}
+    status = {"display_mode": "Kiosk", KEY: False, GRANT: True,
+              **change, "last_check_in": dt_util.utcnow().isoformat()}
     assert not (await kiosk.send("report", status=status))["success"]
     assert kiosk.state(KEY).state == "unavailable"

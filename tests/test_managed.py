@@ -415,11 +415,12 @@ async def test_expiry_revocation_and_replaced_channels(secure):
         await command(admin, "install", url=URL, target=target, status=403)
 
 
-async def test_disabled_removed_phone_ios_and_legacy_controls(secure):
+async def test_disabled_removed_phone_ios_and_invalid_permissions(secure):
     admin = secure.admin
     ios = Client(secure, "Other", "Tablet", "1")
     ios.metadata["platform"] = "iOS"
-    result(await ios.open(enroll=True, subscribe=True, permissions=OFF))
+    result(await ios.open(enroll=True))
+    await ios.subscribe(permissions=OFF)
     denied(await ios.send("apk_state", enabled=True))
     denied(await ios.send("apk_removal_state", enabled=True))
     a = await tablet(secure)
@@ -427,8 +428,7 @@ async def test_disabled_removed_phone_ios_and_legacy_controls(secure):
     shadow.token = a.token
     result(await shadow.open())
     denied(await shadow.send("apk_state", enabled=True))
-    await a.subscribe()
-    denied(await a.send("apk_state", enabled=True))
+    assert not (await a.open(subscribe=True, permissions=None))["success"]
     await a.subscribe(permissions=OFF)
     result(await a.send("apk_state", enabled=True))
     original = await target_for(admin, a)

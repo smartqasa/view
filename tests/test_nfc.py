@@ -78,7 +78,7 @@ async def test_reject_revoked_expired_unsupported_or_previously_used_sessions(la
     events = listen(lab)
     await client.ws.close()
     assert (await client.open())["success"]
-    await client.report(display_mode="Phone")
+    assert (await client.send("report", location=None))["success"]
     assert not (await client.send("scan_tag", tag_id="after-report"))["success"]
     await client.ws.close()
     assert (await client.open())["success"]

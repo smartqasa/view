@@ -13,6 +13,10 @@ GRANTS = {"finder": False, "reboot": False}
 SCHEDULE = "view_overnight"
 STATUS = {
     "display_mode": "Kiosk",
+    "kiosk_mode": True,
+    "view_device_owner": True,
+    "kiosk_protection": True,
+    "view_remote_kiosk_protection": False,
     "view_installed": "0.1.0-beta.12",
     "view_latest": "0.1.0-beta.12",
     "view_channel": "Beta",

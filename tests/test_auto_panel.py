@@ -179,12 +179,17 @@ async def test_auto_editor(release, tmp_path, unused_tcp_port):
             await el("#day").click()
             await el("#compact").click()
             await preview("day")
-            for width in (1060, 390):
+            for width in (1060, 320, 390):
                 await page.set_viewport_size({"width": width, "height": 844})
+                # HA closes its desktop drawer asynchronously at the mobile breakpoint.
+                # Measure only after the panel actually owns the mobile viewport.
+                app = el(".app")
+                if width < 600:
+                    await playwright.expect(app).to_have_js_property("clientWidth", width)
+                await page.evaluate("document.fonts.ready")
                 await preview(f"editor-{width}")
-                assert await el(".app").evaluate(
-                    "el => el.scrollWidth <= el.clientWidth + 1"
-                )
+                visible, content = await app.evaluate("el => [el.clientWidth, el.scrollWidth]")
+                assert 0 < visible <= width and content <= visible + 1, (width, visible, content)
             # Touch users can also tap the grip to choose a precise location.
             await el("#items .grip").first.tap()
             await el("#dialog [data-move='1']").tap()

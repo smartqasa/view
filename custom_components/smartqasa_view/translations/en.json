@@ -65,6 +65,12 @@
   "config_subentries": {
     "registration": {
       "entry_type": "View device",
+      "step": {
+        "user": {
+          "title": "Register in the View app",
+          "description": "Open View on the device and sign in to this home to complete registration."
+        }
+      },
       "initiate_flow": {
         "user": "Add View device"
       },

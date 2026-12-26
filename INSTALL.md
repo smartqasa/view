@@ -13,9 +13,18 @@ Use its installed updater. The Play apps cannot replace an enrolled installation
 
 ## Select one integration updater
 
-- **Standalone with HACS** — Open HACS, choose Custom repositories and add https://github.com/smartqasa/view as an Integration. Download SmartQasa View, then restart Home Assistant. This requires repository access.
-- **Standalone with a ZIP** — Follow the [manual installation instructions](#manual-installation-of-the-integration-zip).
-- **Suite** — Use its pinned package if Suite manages this component. Where HACS already manages a compatible copy, keep it external. Check the installer report before transferring ownership. Never delete a working config entry to change updater.
+If Suite installed View, first check whether your Suite version still manages
+the integration. Finish upgrading to a version that leaves View independent
+before switching updaters. The change preserves the existing files and device
+registrations. Keep your Home Assistant integration entry. If Marketplace
+already manages View, continue using it.
+
+- **Marketplace** — [Open SmartQasa View](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration).
+  If prompted, connect GitHub and add the repository as an integration.
+  On older systems, add https://github.com/smartqasa/view as an integration
+  in HACS under **Custom repositories**. Install SmartQasa View and restart
+  Home Assistant.
+- **Manual** — Follow the [ZIP installation instructions](#manual-installation-of-the-integration-zip).
 
 On first installation, open **Settings → Devices & services → Add integration → SmartQasa View** as an administrator. Set up one entry for the home. Register each phone or tablet from the app after signing in. An ordinary Home Assistant account can register a device. Only grant the controls that device needs. Standalone operation needs no Suite, Portal, HA Utilities or Companion app.
 
@@ -206,8 +215,7 @@ registrations under Mobile App, such as Suite Pro Beta 0.1.22 with View 0.2.2.
 1. Have compatible clients and matching backups ready. Record old areas,
    permissions, device IDs, entity IDs, notification targets, people,
    dashboards, scripts and automations that reference the old devices.
-2. Update Suite or follow the [standalone procedure](#manual-installation-of-the-integration-zip)
-   if you manage the files yourself. Keep the existing View integration
+2. Update the integration using your [chosen updater](#select-one-integration-updater). Keep the existing View integration
    entry. On first load, 0.5.0 clears the old View shortcuts and controls.
    All original Mobile App registrations and their devices remain in place.
 3. In the updated app, [open View settings](#open-view-settings).

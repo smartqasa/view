@@ -4,14 +4,16 @@ SmartQasa View connects personal phones and kiosk tablets to Home Assistant. Reg
 
 [Installation and device guide](INSTALL.md) · [Tablet setup](INSTALL.md#provision-a-tablet) · [Report an issue](https://github.com/smartqasa/view/issues)
 
-## Choose an installation
+## Install the integration
 
-| Home | Installation |
-| --- | --- |
-| Standalone | Add this repository as an Integration in HACS, or extract the manual release ZIP under the Home Assistant configuration directory. |
-| Suite-managed | Use Suite’s verified package. Leave an existing HACS installation external unless deliberately transferring ownership. |
+[Open SmartQasa View in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration)
+or follow the [manual installation guide](INSTALL.md#manual-installation-of-the-integration-zip).
+On older systems use HACS. Restart Home Assistant after installing.
+For a new home, add **SmartQasa View** in **Settings → Devices & services** once,
+then register each device from its app.
 
-Restart Home Assistant after installing. Add **SmartQasa View** in Devices & services and register each device from its app. Existing homes should keep their current entry and registrations. Do not run simultaneous updaters.
+If an earlier Suite release manages View, [check who updates the integration](INSTALL.md#select-one-integration-updater)
+before installing. Keep the existing entry and all device registrations.
 
 ## Compatibility
 

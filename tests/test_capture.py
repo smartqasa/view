@@ -381,6 +381,8 @@ async def test_registration_version_never_grants_capture(lab):
 
 
 async def test_known_covered_screen_or_missing_consent(tablet):
+    registry = er.async_get(tablet.lab.hass)
+    button_id = tablet.entities()[BUTTON]
     for kwargs in (
         {"dashboard_capture": False},
         {"dashboard_capture": True, "interactive": False},
@@ -389,15 +391,37 @@ async def test_known_covered_screen_or_missing_consent(tablet):
     ):
         await tablet.report(display_mode="Kiosk", **kwargs)
         assert tablet.state(BUTTON).state == "unavailable"
+        assert registry.async_get(button_id).hidden_by is er.RegistryEntryHider.INTEGRATION
         await press(tablet)
     await tablet.report(
         display_mode="Kiosk", dashboard_capture=True, screen_content="Dashboard", interactive=True
     )
     assert tablet.state(BUTTON).state != "unavailable"
+    assert not registry.async_get(button_id).hidden
     await tablet.report(display_mode="Phone", interactive=True, dashboard_capture=True)
     assert tablet.state(BUTTON).state == tablet.state(IMAGE).state == "unavailable"
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(tablet.ws.receive_json(), 0.05)
+
+
+async def test_capture_visibility_follows_dashboard_and_keeps_user_choice(tablet):
+    registry = er.async_get(tablet.lab.hass)
+    button_id = "button.office_screen_image"
+    registry.async_update_entity(tablet.entities()[BUTTON], new_entity_id=button_id)
+    await settle(tablet.lab.hass)
+    active = {"display_mode": "Kiosk", "dashboard_capture": True, "interactive": True}
+    await tablet.report(**active, screen_content="Screensaver")
+    assert registry.async_get(button_id).hidden_by is er.RegistryEntryHider.INTEGRATION
+    await tablet.report(**active, screen_content="Dashboard")
+    assert not registry.async_get(button_id).hidden
+    await tablet.report(**active, screen_content="Screensaver")
+    registry.async_update_entity(button_id, hidden_by=None)
+    await settle(tablet.lab.hass)
+    await tablet.report(**active, screen_content="Dashboard")
+    await tablet.report(**active, screen_content="Screensaver")
+    assert not registry.async_get(button_id).hidden
+    assert tablet.state(BUTTON).state == "unavailable"
+    assert not registry.async_get(button_id).disabled
 
 
 async def test_stale_grant_rejects_late_upload(tablet, monkeypatch):

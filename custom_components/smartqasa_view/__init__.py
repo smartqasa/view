@@ -75,7 +75,8 @@ PLATFORMS = (
 RETIRED_ENTITIES = {"volume_assistant", "saver_minutes", "diag_saver_minutes"}
 OPTIONAL_ENTITIES = {"find_phone": "button", "stop_ring": "button", "tracker": "device_tracker"}
 
-TABLET_OPTIONAL = tracking.ENTITIES | {
+TABLET_COMMANDS = tracking.COMMANDS | {CAPTURE}
+TABLET_OPTIONAL = TABLET_COMMANDS | tracking.ENTITIES | {
     "tracker", IMAGE, "last_successful_notification", "last_connection_error",
 }
 
@@ -101,13 +102,13 @@ def _default_options(item, phone_diagnostic):
     return bool(item.options)
 
 
-def stock_entity(item, row, device_id, *, phone_diagnostic=False):
+def stock_entity(item, row, device_id, *, phone_diagnostic=False, check_id=True):
     """Only fold an unmodified, enabled entity still bound to this installation."""
     label = " ".join(filter(None, (row.data["name"], item.object_id_base)))
     return (
         item.config_subentry_id == row.subentry_id
         and item.device_id == device_id
-        and item.entity_id == f"{item.domain}.{slugify(label)}"
+        and (not check_id or item.entity_id == f"{item.domain}.{slugify(label)}")
         and not (
             item.disabled
             or item.hidden
@@ -336,7 +337,7 @@ class Fleet:
         row = self.entry.subentries.get(entity.row_id)
         if not row or row.data.get("phone_personal") is not False:
             return None
-        if entity.key in tracking.COMMANDS and not entity.report.connected:
+        if entity.key in TABLET_COMMANDS and not entity.report.connected:
             # A disconnected tablet did not withdraw a previously granted control.
             return None
         if entity.key == "last_connection_error":
@@ -361,8 +362,12 @@ class Fleet:
             return
         if hidden:
             row = self.entry.subentries[entity.row_id]
+            # Command availability follows the tablet, independent of the
+            # entity ID used by automations. Respect explicit display choices.
             if stock_entity(
-                item, row, entity.device_id, phone_diagnostic=entity.key.startswith("diag_")
+                item, row, entity.device_id,
+                phone_diagnostic=entity.key.startswith("diag_"),
+                check_id=entity.key not in TABLET_COMMANDS,
             ):
                 registry.async_update_entity(
                     item.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION

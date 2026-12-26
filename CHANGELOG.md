@@ -1,6 +1,6 @@
 # SmartQasa View releases
 
-## 0.13.1 · Preview
+## 0.13.2 · Preview
 
 **Update all provisioned tablets to View Kiosk 0.1.3-beta.5 or later first.**
 Keep your existing View integration and registrations.
@@ -9,6 +9,8 @@ Keep your existing View integration and registrations.
   custom names and deliberate visibility choices.
 - Show optional tablet diagnostics when they have something to report.
   Location, notification and screen capture permissions stay unchanged.
+- Show **Screen capture** when the tablet is displaying its dashboard and
+  allows capture. The button returns when you leave the screensaver.
 - Distinguish a past service outage from a disconnected device in
   **Connection · Last error**.
 

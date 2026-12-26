@@ -100,3 +100,9 @@ opens its settings without operating the device.
   the selected device. View doesn’t queue messages for offline devices.
 
 [Full device guide](INSTALL.md) · [Report an issue](https://github.com/smartqasa/view/issues)
+
+## License
+
+The Home Assistant integration is available under the [MIT License](LICENSE).
+Third-party components retain their own license notices. The View and View
+Kiosk Android apps are proprietary and licensed separately.

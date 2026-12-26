@@ -22,14 +22,14 @@ is optional.
 
 Do this once per home with a Home Assistant administrator account.
 
-1. [Open SmartQasa View in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration).
+1. [Open SmartQasa View in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration).
    If prompted, add `https://github.com/smartqasa/view` under
    **Custom repositories** and choose **Integration**.
 2. Select **SmartQasa View → Install**, then restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration**. Search for
    **SmartQasa View** and finish setup. If the entry already exists, open it.
 
-[HACS and manual installation](INSTALL.md#install-the-integration)
+[Manual installation](INSTALL.md#manual-installation)
 
 ## Connect a device
 

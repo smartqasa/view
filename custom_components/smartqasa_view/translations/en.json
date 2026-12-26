@@ -1,0 +1,807 @@
+{
+  "title": "SmartQasa View",
+  "services": {
+    "show_camera": {
+      "name": "Show camera",
+      "description": "Show a live camera on selected View Kiosk or View Managed tablets. Video starts muted.",
+      "fields": {
+        "device_id": {
+          "name": "Tablets",
+          "description": "Choose one or more View tablets with remote display control enabled."
+        },
+        "camera": {
+          "name": "Camera",
+          "description": "Choose a camera that each tablet can view."
+        },
+        "lock": {
+          "name": "Door lock",
+          "description": "Offer an unlock control beside the video. Showing the camera leaves the lock unchanged."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long to keep the video open, in seconds."
+        },
+        "wake": {
+          "name": "Wake the screen",
+          "description": "Wake a sleeping tablet to show the camera."
+        },
+        "fullscreen": {
+          "name": "Full screen",
+          "description": "Fill the screen with video when the camera opens."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "camera_unavailable": {
+      "message": "Check that the selected camera and any door lock are available."
+    },
+    "tablet_unavailable": {
+      "message": "Choose a connected View Kiosk or View Managed tablet that supports camera popups."
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up SmartQasa View",
+        "description": "For a personal phone, install **View** from Google Play. For a tablet with PIN-protected settings, install **View Kiosk** from Google Play. Neither requires device provisioning.\n\nOnly **View Managed** uses QR provisioning as Android Device Owner for full Kiosk protection and managed updates.\n\nSet up this integration once, then sign in and register each device in its app."
+      }
+    },
+    "abort": {
+      "already_configured": "SmartQasa View is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reading updates",
+        "description": "Last check-in shows each device's latest report. By default, other readings keep the time their value changed. Enable this if your automations need reported_at to advance for every accepted sample. This can increase history activity.",
+        "data": {
+          "every_report": "Update unchanged readings on every report"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "registration": {
+      "entry_type": "View device",
+      "initiate_flow": {
+        "user": "Add View device"
+      },
+      "abort": {
+        "enroll": "Sign in to this home in View, View Kiosk or View Managed and register the device. Removing the device here revokes its registration.\n\nThis home receives the installed View version at registration and on supported reconnects, even with status sharing off. Battery level and other diagnostics require status sharing.\n\nChoose permissions in the app sidebar under View settings. If Suite Pro hides the sidebar, use More → View settings when available.\n\nSupported controls appear on the device page. Kiosk administration requires fresh status. Only an administrator can request a dashboard capture or use Kiosk Mode to change protection on a managed tablet."
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "tracking_duration": {
+        "name": "Live Tracking Duration"
+      },
+      "brightness": {
+        "name": "Brightness"
+      },
+      "volume_media": {
+        "name": "Media volume"
+      },
+      "volume_alarm": {
+        "name": "Alarm volume"
+      },
+      "volume_notification": {
+        "name": "Notification volume"
+      },
+      "volume_ring": {
+        "name": "Ringtone volume"
+      },
+      "volume_system": {
+        "name": "System volume"
+      },
+      "volume_call": {
+        "name": "Call volume"
+      },
+      "volume_dtmf": {
+        "name": "Dial pad volume"
+      },
+      "volume_accessibility": {
+        "name": "Accessibility volume"
+      },
+      "volume_assistant": {
+        "name": "Assistant volume"
+      }
+    },
+    "button": {
+      "update_sensors_now": {
+        "name": "Update sensors now"
+      },
+      "request_location": {
+        "name": "Request Location"
+      },
+      "capture_dashboard": {
+        "name": "Capture screen shot"
+      },
+      "restart": {
+        "name": "Restart View"
+      },
+      "clear_cache": {
+        "name": "Clear View cache and reload"
+      },
+      "reboot": {
+        "name": "Reboot Android device"
+      },
+      "check_update": {
+        "name": "Check for View updates"
+      },
+      "find_phone": {
+        "name": "Find my phone at maximum alarm volume"
+      },
+      "stop_ring": {
+        "name": "Stop ringing"
+      },
+      "test_notification": {
+        "name": "Test notification"
+      }
+    },
+    "image": {
+      "last_dashboard": {
+        "name": "Last dashboard image"
+      }
+    },
+    "select": {
+      "sensor_update_frequency": {
+        "name": "Sensor update frequency"
+      },
+      "screen_content": {
+        "name": "View display"
+      },
+      "saver_minutes": {
+        "name": "Screensaver delay in minutes"
+      },
+      "view_channel": {
+        "name": "View release channel"
+      }
+    },
+    "switch": {
+      "live_tracking": {
+        "name": "Live Tracking"
+      },
+      "kiosk_protection": {
+        "name": "Kiosk Mode"
+      },
+      "keep_awake": {
+        "name": "Keep awake"
+      },
+      "browser_recovery": {
+        "name": "Browser recovery"
+      },
+      "view_overnight": {
+        "name": "Automatic updates"
+      }
+    },
+    "update": {
+      "update_view": {
+        "name": "View app"
+      }
+    },
+    "binary_sensor": {
+      "diag_phone_ble_transmitter": {
+        "name": "View BLE transmitter"
+      },
+      "diag_phone_high_accuracy_mode": {
+        "name": "High accuracy mode"
+      },
+      "diag_phone_android_auto": {
+        "name": "Android Auto"
+      },
+      "diag_phone_app_inactive": {
+        "name": "App inactive"
+      },
+      "diag_phone_bluetooth_state": {
+        "name": "Bluetooth state"
+      },
+      "diag_phone_car_charging": {
+        "name": "Car charge port connected"
+      },
+      "diag_phone_device_locked": {
+        "name": "Device locked"
+      },
+      "diag_phone_device_secure": {
+        "name": "Device secure"
+      },
+      "diag_phone_doze": {
+        "name": "Doze mode"
+      },
+      "diag_phone_headphones": {
+        "name": "Headphones"
+      },
+      "diag_phone_hotspot_state": {
+        "name": "Hotspot state"
+      },
+      "diag_phone_keyguard_locked": {
+        "name": "Keyguard locked"
+      },
+      "diag_phone_keyguard_secure": {
+        "name": "Keyguard secure"
+      },
+      "diag_phone_mic_muted": {
+        "name": "Microphone muted"
+      },
+      "diag_phone_mobile_data": {
+        "name": "Mobile data"
+      },
+      "diag_phone_mobile_data_roaming": {
+        "name": "Mobile data roaming"
+      },
+      "diag_phone_nfc_state": {
+        "name": "NFC state"
+      },
+      "diag_phone_speakerphone": {
+        "name": "Speakerphone"
+      },
+      "diag_phone_work_profile": {
+        "name": "Work profile"
+      },
+      "diag_kiosk_protection": {
+        "name": "Kiosk protection"
+      },
+      "diag_view_remote_kiosk_protection": {
+        "name": "Remote Kiosk protection"
+      },
+      "push_connected": {
+        "name": "View push channel"
+      },
+      "diag_browser_recovery": {
+        "name": "Browser recovery"
+      },
+      "diag_charging": {
+        "name": "Charging"
+      },
+      "diag_dashboard_capture": {
+        "name": "Dashboard capture"
+      },
+      "diag_interactive": {
+        "name": "Screen interactive"
+      },
+      "diag_keep_awake": {
+        "name": "Keep awake"
+      },
+      "diag_phone_brightness_auto": {
+        "name": "Adaptive brightness"
+      },
+      "diag_phone_interactive": {
+        "name": "Screen interactive at last check-in"
+      },
+      "diag_phone_music_active": {
+        "name": "Music active"
+      },
+      "diag_phone_power_save": {
+        "name": "Battery saver"
+      },
+      "diag_phone_rotation_auto": {
+        "name": "Auto-rotate screen"
+      },
+      "diag_phone_wifi_connected": {
+        "name": "Wi-Fi connection"
+      },
+      "diag_phone_wifi_enabled": {
+        "name": "Wi-Fi enabled"
+      },
+      "diag_view_available": {
+        "name": "View update available"
+      },
+      "diag_view_overnight": {
+        "name": "View automatic updates"
+      },
+      "diag_view_remote_maintenance": {
+        "name": "View remote maintenance"
+      },
+      "diag_view_remote_updates": {
+        "name": "View remote updates"
+      },
+      "background_operation_restricted": {
+        "name": "Background operation restricted"
+      }
+    },
+    "sensor": {
+      "last_sensor_update": {
+        "name": "Last sensor update"
+      },
+      "last_update_trigger": {
+        "name": "Last update trigger",
+        "state": {
+          "startup": "Startup",
+          "periodic": "Scheduled update",
+          "manual": "Manual request",
+          "settings": "Settings changed",
+          "event": "Device event",
+          "charging": "Charging changed",
+          "battery": "Battery changed",
+          "wifi": "Wi-Fi changed",
+          "bluetooth": "Bluetooth changed",
+          "connectivity": "Connection changed",
+          "screen": "Display changed",
+          "power": "Power changed"
+        }
+      },
+      "high_accuracy_reason": {
+        "name": "High Accuracy Reason"
+      },
+      "location_accuracy": {
+        "name": "Location Accuracy"
+      },
+      "last_location_update": {
+        "name": "Last Location Update"
+      },
+      "location_source": {
+        "name": "Last Location Update Source"
+      },
+      "diag_phone_high_accuracy_update_interval": {
+        "name": "High accuracy update interval"
+      },
+      "diag_health_connect_active_calories_burned": {
+        "name": "Active calories burned"
+      },
+      "diag_health_connect_basal_body_temperature": {
+        "name": "Basal body temperature"
+      },
+      "diag_health_connect_basal_metabolic_rate": {
+        "name": "Basal metabolic rate"
+      },
+      "diag_health_connect_blood_glucose": {
+        "name": "Blood glucose"
+      },
+      "diag_health_connect_body_fat": {
+        "name": "Body fat"
+      },
+      "diag_health_connect_body_temperature": {
+        "name": "Body temperature"
+      },
+      "diag_health_connect_body_water_mass": {
+        "name": "Body water mass"
+      },
+      "diag_health_connect_bone_mass": {
+        "name": "Bone mass"
+      },
+      "diag_health_connect_diastolic_blood_pressure": {
+        "name": "Diastolic blood pressure"
+      },
+      "diag_health_connect_distance": {
+        "name": "Daily distance"
+      },
+      "diag_health_connect_elevation_gained": {
+        "name": "Daily elevation gained"
+      },
+      "diag_health_connect_floors_climbed": {
+        "name": "Daily floors climbed"
+      },
+      "diag_health_connect_heart_rate": {
+        "name": "Heart rate"
+      },
+      "diag_health_connect_heart_rate_variability": {
+        "name": "Heart rate variability"
+      },
+      "diag_health_connect_height": {
+        "name": "Height"
+      },
+      "diag_health_connect_hydration": {
+        "name": "Daily hydration"
+      },
+      "diag_health_connect_lean_body_mass": {
+        "name": "Lean body mass"
+      },
+      "diag_health_connect_oxygen_saturation": {
+        "name": "Oxygen saturation"
+      },
+      "diag_health_connect_respiratory_rate": {
+        "name": "Respiratory rate"
+      },
+      "diag_health_connect_resting_heart_rate": {
+        "name": "Resting heart rate"
+      },
+      "diag_health_connect_sleep_awake_duration": {
+        "name": "Awake duration"
+      },
+      "diag_health_connect_sleep_awake_in_bed_duration": {
+        "name": "Awake in bed duration"
+      },
+      "diag_health_connect_sleep_deep_duration": {
+        "name": "Deep sleep duration"
+      },
+      "diag_health_connect_sleep_duration": {
+        "name": "Sleep duration"
+      },
+      "diag_health_connect_sleep_end": {
+        "name": "Sleep end"
+      },
+      "diag_health_connect_sleep_light_duration": {
+        "name": "Light sleep duration"
+      },
+      "diag_health_connect_sleep_out_of_bed_duration": {
+        "name": "Out of bed duration"
+      },
+      "diag_health_connect_sleep_rem_duration": {
+        "name": "REM sleep duration"
+      },
+      "diag_health_connect_sleep_start": {
+        "name": "Sleep start"
+      },
+      "diag_health_connect_sleep_unknown_duration": {
+        "name": "Unknown sleep stage duration"
+      },
+      "diag_health_connect_sleep_unspecified_duration": {
+        "name": "Unspecified sleep duration"
+      },
+      "diag_health_connect_steps": {
+        "name": "Daily steps"
+      },
+      "diag_health_connect_systolic_blood_pressure": {
+        "name": "Systolic blood pressure"
+      },
+      "diag_health_connect_total_active_calories_burned": {
+        "name": "Total active calories burned"
+      },
+      "diag_health_connect_total_calories_burned": {
+        "name": "Total calories burned"
+      },
+      "diag_health_connect_vo2_max": {
+        "name": "VO₂ max"
+      },
+      "diag_health_connect_weight": {
+        "name": "Weight"
+      },
+      "diag_phone_accent_color": {
+        "name": "Accent color"
+      },
+      "diag_phone_active_notification_count": {
+        "name": "Active notification count"
+      },
+      "diag_phone_app_importance": {
+        "name": "App importance"
+      },
+      "diag_phone_app_memory": {
+        "name": "App memory"
+      },
+      "diag_phone_app_rx_gb": {
+        "name": "App data received"
+      },
+      "diag_phone_app_standby_bucket": {
+        "name": "App standby bucket"
+      },
+      "diag_phone_app_tx_gb": {
+        "name": "App data sent"
+      },
+      "diag_phone_audio_mode": {
+        "name": "Audio mode"
+      },
+      "diag_phone_battery_cycle_count": {
+        "name": "Battery cycle count"
+      },
+      "diag_phone_battery_health": {
+        "name": "Battery health"
+      },
+      "diag_phone_battery_power": {
+        "name": "Battery power"
+      },
+      "diag_phone_beacon_monitor": {
+        "name": "Nearby Bluetooth beacons"
+      },
+      "diag_phone_bluetooth_connection": {
+        "name": "Bluetooth connections"
+      },
+      "diag_phone_car_battery": {
+        "name": "Car battery level"
+      },
+      "diag_phone_car_ev_connector": {
+        "name": "Car EV connector type"
+      },
+      "diag_phone_car_fuel": {
+        "name": "Car fuel level"
+      },
+      "diag_phone_car_fuel_type": {
+        "name": "Car fuel type"
+      },
+      "diag_phone_car_name": {
+        "name": "Car name"
+      },
+      "diag_phone_car_odometer": {
+        "name": "Car odometer"
+      },
+      "diag_phone_car_range": {
+        "name": "Car range remaining"
+      },
+      "diag_phone_car_speed": {
+        "name": "Car speed"
+      },
+      "diag_phone_current_time_zone": {
+        "name": "Current time zone"
+      },
+      "diag_phone_data_network_type_1": {
+        "name": "Data network type (SIM 1)"
+      },
+      "diag_phone_data_network_type_2": {
+        "name": "Data network type (SIM 2)"
+      },
+      "diag_phone_detected_activity": {
+        "name": "Detected activity"
+      },
+      "diag_phone_do_not_disturb": {
+        "name": "Do Not Disturb"
+      },
+      "diag_phone_external_storage": {
+        "name": "External storage free"
+      },
+      "diag_phone_geocoded_location": {
+        "name": "Geocoded location"
+      },
+      "diag_phone_hinge_status": {
+        "name": "Hinge status"
+      },
+      "diag_phone_internal_storage": {
+        "name": "Internal storage free"
+      },
+      "diag_phone_ipv6_addresses": {
+        "name": "IPv6 addresses"
+      },
+      "diag_phone_last_notification": {
+        "name": "Last notification (app only)"
+      },
+      "diag_phone_last_reboot": {
+        "name": "Last reboot"
+      },
+      "diag_phone_last_removed_notification": {
+        "name": "Last removed notification (app only)"
+      },
+      "diag_phone_last_update_trigger": {
+        "name": "Phone sensor update trigger"
+      },
+      "diag_phone_last_used_app": {
+        "name": "Last used app"
+      },
+      "diag_phone_light": {
+        "name": "Light sensor"
+      },
+      "diag_phone_media_session": {
+        "name": "Media session (app only)"
+      },
+      "diag_phone_mobile_rx_gb": {
+        "name": "Mobile data received"
+      },
+      "diag_phone_mobile_tx_gb": {
+        "name": "Mobile data sent"
+      },
+      "diag_phone_network_type": {
+        "name": "Network type"
+      },
+      "diag_phone_next_alarm": {
+        "name": "Next alarm"
+      },
+      "diag_phone_os_version": {
+        "name": "OS version"
+      },
+      "diag_phone_phone_state": {
+        "name": "Phone state"
+      },
+      "diag_phone_pressure": {
+        "name": "Pressure sensor"
+      },
+      "diag_phone_proximity": {
+        "name": "Proximity sensor"
+      },
+      "diag_phone_public_ip": {
+        "name": "Public IP address"
+      },
+      "diag_phone_remaining_charge_time": {
+        "name": "Remaining charge time"
+      },
+      "diag_phone_screen_orientation": {
+        "name": "Screen orientation"
+      },
+      "diag_phone_screen_rotation": {
+        "name": "Screen rotation"
+      },
+      "diag_phone_security_patch": {
+        "name": "Security patch"
+      },
+      "diag_phone_signal_strength_1": {
+        "name": "Signal strength (SIM 1)"
+      },
+      "diag_phone_signal_strength_2": {
+        "name": "Signal strength (SIM 2)"
+      },
+      "diag_phone_sim_1": {
+        "name": "SIM 1"
+      },
+      "diag_phone_sim_2": {
+        "name": "SIM 2"
+      },
+      "diag_phone_sleep_confidence": {
+        "name": "Sleep confidence"
+      },
+      "diag_phone_sleep_segment": {
+        "name": "Last sleep segment"
+      },
+      "diag_phone_steps": {
+        "name": "Steps since restart"
+      },
+      "diag_phone_tonal_palette": {
+        "name": "Tonal palette"
+      },
+      "diag_phone_total_rx_gb": {
+        "name": "Total data received"
+      },
+      "diag_phone_total_tx_gb": {
+        "name": "Total data sent"
+      },
+      "diag_phone_volume_accessibility": {
+        "name": "Accessibility volume"
+      },
+      "diag_phone_volume_assistant": {
+        "name": "Assistant volume"
+      },
+      "diag_phone_volume_dtmf": {
+        "name": "Dial pad volume"
+      },
+      "diag_phone_wifi_bssid": {
+        "name": "Wi-Fi BSSID"
+      },
+      "diag_phone_wifi_connection": {
+        "name": "Wi-Fi network name"
+      },
+      "diag_phone_wifi_ip_address": {
+        "name": "Wi-Fi IP address"
+      },
+      "diag_battery_level": {
+        "name": "Battery level"
+      },
+      "diag_brightness": {
+        "name": "View brightness"
+      },
+      "diag_display_mode": {
+        "name": "Display mode"
+      },
+      "diag_last_check_in": {
+        "name": "Last check-in"
+      },
+      "diag_phone_battery_state": {
+        "name": "Battery state",
+        "state": {
+          "charging": "Charging",
+          "discharging": "Discharging",
+          "full": "Full",
+          "not_charging": "Not charging"
+        }
+      },
+      "diag_phone_battery_temperature": {
+        "name": "Battery temperature"
+      },
+      "diag_phone_charger_type": {
+        "name": "Charger type",
+        "state": {
+          "none": "None",
+          "ac": "AC",
+          "usb": "USB",
+          "wireless": "Wireless",
+          "dock": "Dock"
+        }
+      },
+      "diag_phone_ringer_mode": {
+        "name": "Ringer mode",
+        "state": {
+          "silent": "Silent",
+          "vibrate": "Vibrate",
+          "normal": "Normal"
+        }
+      },
+      "diag_phone_screen_brightness": {
+        "name": "Screen brightness"
+      },
+      "diag_phone_screen_timeout": {
+        "name": "Screen timeout"
+      },
+      "diag_phone_volume_alarm": {
+        "name": "Alarm volume"
+      },
+      "diag_phone_volume_call": {
+        "name": "Call volume"
+      },
+      "diag_phone_volume_media": {
+        "name": "Media volume"
+      },
+      "diag_phone_volume_notification": {
+        "name": "Notification volume"
+      },
+      "diag_phone_volume_ring": {
+        "name": "Ringtone volume"
+      },
+      "diag_phone_volume_system": {
+        "name": "System volume"
+      },
+      "diag_phone_wifi_frequency": {
+        "name": "Wi-Fi frequency"
+      },
+      "diag_phone_wifi_link_speed": {
+        "name": "Wi-Fi link speed"
+      },
+      "diag_phone_wifi_signal": {
+        "name": "Wi-Fi signal strength"
+      },
+      "diag_saver_minutes": {
+        "name": "Screensaver delay"
+      },
+      "diag_screen_content": {
+        "name": "Display state"
+      },
+      "diag_view_channel": {
+        "name": "View update channel"
+      },
+      "diag_view_installed": {
+        "name": "View installed version"
+      },
+      "diag_view_latest": {
+        "name": "View latest version"
+      },
+      "diag_view_update_status": {
+        "name": "View update status"
+      },
+      "diag_volume_accessibility": {
+        "name": "Accessibility volume"
+      },
+      "diag_volume_alarm": {
+        "name": "Alarm volume"
+      },
+      "diag_volume_assistant": {
+        "name": "Assistant volume"
+      },
+      "diag_volume_call": {
+        "name": "Call volume"
+      },
+      "diag_volume_dtmf": {
+        "name": "Dtmf volume"
+      },
+      "diag_volume_media": {
+        "name": "Media volume"
+      },
+      "diag_volume_notification": {
+        "name": "Notification volume"
+      },
+      "diag_volume_ring": {
+        "name": "Ring volume"
+      },
+      "diag_volume_system": {
+        "name": "System volume"
+      },
+      "connection_method": {
+        "name": "Connection method",
+        "state": {
+          "internal": "Internal",
+          "external": "External",
+          "link": "Home Assistant Link"
+        }
+      },
+      "connection_reliability": {
+        "name": "Connection reliability"
+      },
+      "last_successful_notification": {
+        "name": "Last successful notification"
+      },
+      "last_connection_error": {
+        "name": "Last connection error",
+        "state": {
+          "none": "No error",
+          "offline": "Offline",
+          "network": "Network error",
+          "timeout": "Connection timed out",
+          "server": "Server error",
+          "certificate": "Certificate error",
+          "permission": "Permission denied",
+          "address": "Invalid address",
+          "authentication": "Sign-in required",
+          "authorization": "Access denied",
+          "registration": "Registration error",
+          "unavailable": "Service unavailable",
+          "invalid_report": "Invalid report",
+          "invalid": "Invalid response"
+        }
+      }
+    }
+  }
+}

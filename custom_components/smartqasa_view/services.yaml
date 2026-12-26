@@ -1,0 +1,42 @@
+show_camera:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          multiple: true
+          filter:
+            integration: smartqasa_view
+          entity:
+            domain: select
+            capabilities:
+              options:
+                - Dashboard
+    camera:
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: camera
+    lock:
+      selector:
+        entity:
+          filter:
+            domain: lock
+    duration:
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 300
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    wake:
+      default: true
+      selector:
+        boolean: {}
+    fullscreen:
+      default: false
+      selector:
+        boolean: {}

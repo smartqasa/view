@@ -1,0 +1,594 @@
+{
+  "services": {
+    "show_camera": {
+      "service": "mdi:cctv"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "diag_phone_ble_transmitter": {
+        "default": "mdi:bluetooth"
+      },
+      "diag_phone_high_accuracy_mode": {
+        "default": "mdi:crosshairs-gps"
+      },
+      "diag_phone_android_auto": {
+        "default": "mdi:cellphone"
+      },
+      "diag_phone_app_inactive": {
+        "default": "mdi:power-sleep"
+      },
+      "diag_phone_bluetooth_state": {
+        "default": "mdi:bluetooth"
+      },
+      "diag_phone_car_charging": {
+        "default": "mdi:car"
+      },
+      "diag_phone_device_locked": {
+        "default": "mdi:cellphone-lock"
+      },
+      "diag_phone_device_secure": {
+        "default": "mdi:cellphone-lock"
+      },
+      "diag_phone_doze": {
+        "default": "mdi:power-sleep"
+      },
+      "diag_phone_headphones": {
+        "default": "mdi:headphones"
+      },
+      "diag_phone_hotspot_state": {
+        "default": "mdi:wifi"
+      },
+      "diag_phone_keyguard_locked": {
+        "default": "mdi:cellphone-lock"
+      },
+      "diag_phone_keyguard_secure": {
+        "default": "mdi:cellphone-lock"
+      },
+      "diag_phone_mic_muted": {
+        "default": "mdi:microphone-off"
+      },
+      "diag_phone_mobile_data": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_mobile_data_roaming": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_nfc_state": {
+        "default": "mdi:nfc"
+      },
+      "diag_phone_speakerphone": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_work_profile": {
+        "default": "mdi:briefcase"
+      },
+      "diag_phone_brightness_auto": {
+        "default": "mdi:brightness-auto"
+      },
+      "diag_phone_music_active": {
+        "default": "mdi:music-note-off",
+        "state": {
+          "on": "mdi:music-note"
+        }
+      },
+      "diag_phone_power_save": {
+        "default": "mdi:battery-heart-outline"
+      },
+      "diag_phone_rotation_auto": {
+        "default": "mdi:screen-rotation-lock",
+        "state": {
+          "on": "mdi:screen-rotation"
+        }
+      },
+      "diag_phone_wifi_connected": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-remove",
+          "on": "mdi:wifi-check"
+        }
+      },
+      "diag_phone_wifi_enabled": {
+        "default": "mdi:wifi-off",
+        "state": {
+          "on": "mdi:wifi"
+        }
+      },
+      "background_operation_restricted": {
+        "default": "mdi:battery-alert-variant-outline"
+      }
+    },
+    "sensor": {
+      "last_sensor_update": {
+        "default": "mdi:clock-check-outline"
+      },
+      "last_update_trigger": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "diag_phone_high_accuracy_update_interval": {
+        "default": "mdi:timer-outline"
+      },
+      "diag_health_connect_active_calories_burned": {
+        "default": "mdi:fire"
+      },
+      "diag_health_connect_basal_body_temperature": {
+        "default": "mdi:thermometer"
+      },
+      "diag_health_connect_basal_metabolic_rate": {
+        "default": "mdi:fire"
+      },
+      "diag_health_connect_blood_glucose": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_body_fat": {
+        "default": "mdi:scale-bathroom"
+      },
+      "diag_health_connect_body_temperature": {
+        "default": "mdi:thermometer"
+      },
+      "diag_health_connect_body_water_mass": {
+        "default": "mdi:scale-bathroom"
+      },
+      "diag_health_connect_bone_mass": {
+        "default": "mdi:scale-bathroom"
+      },
+      "diag_health_connect_diastolic_blood_pressure": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_distance": {
+        "default": "mdi:run"
+      },
+      "diag_health_connect_elevation_gained": {
+        "default": "mdi:run"
+      },
+      "diag_health_connect_floors_climbed": {
+        "default": "mdi:run"
+      },
+      "diag_health_connect_heart_rate": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_heart_rate_variability": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_height": {
+        "default": "mdi:human-male-height"
+      },
+      "diag_health_connect_hydration": {
+        "default": "mdi:water"
+      },
+      "diag_health_connect_lean_body_mass": {
+        "default": "mdi:scale-bathroom"
+      },
+      "diag_health_connect_oxygen_saturation": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_respiratory_rate": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_resting_heart_rate": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_sleep_awake_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_awake_in_bed_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_deep_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_end": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_light_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_out_of_bed_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_rem_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_start": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_unknown_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_sleep_unspecified_duration": {
+        "default": "mdi:sleep"
+      },
+      "diag_health_connect_steps": {
+        "default": "mdi:walk"
+      },
+      "diag_health_connect_systolic_blood_pressure": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_total_active_calories_burned": {
+        "default": "mdi:fire"
+      },
+      "diag_health_connect_total_calories_burned": {
+        "default": "mdi:fire"
+      },
+      "diag_health_connect_vo2_max": {
+        "default": "mdi:heart-pulse"
+      },
+      "diag_health_connect_weight": {
+        "default": "mdi:scale-bathroom"
+      },
+      "diag_phone_accent_color": {
+        "default": "mdi:palette"
+      },
+      "diag_phone_active_notification_count": {
+        "default": "mdi:bell"
+      },
+      "diag_phone_app_importance": {
+        "default": "mdi:apps"
+      },
+      "diag_phone_app_memory": {
+        "default": "mdi:apps"
+      },
+      "diag_phone_app_rx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_app_standby_bucket": {
+        "default": "mdi:apps"
+      },
+      "diag_phone_app_tx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_audio_mode": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_battery_cycle_count": {
+        "default": "mdi:battery"
+      },
+      "diag_phone_battery_health": {
+        "default": "mdi:battery"
+      },
+      "diag_phone_battery_power": {
+        "default": "mdi:battery"
+      },
+      "diag_phone_beacon_monitor": {
+        "default": "mdi:bluetooth"
+      },
+      "diag_phone_bluetooth_connection": {
+        "default": "mdi:bluetooth"
+      },
+      "diag_phone_car_battery": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_ev_connector": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_fuel": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_fuel_type": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_name": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_odometer": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_range": {
+        "default": "mdi:car"
+      },
+      "diag_phone_car_speed": {
+        "default": "mdi:car"
+      },
+      "diag_phone_current_time_zone": {
+        "default": "mdi:clock-outline"
+      },
+      "diag_phone_data_network_type_1": {
+        "default": "mdi:signal"
+      },
+      "diag_phone_data_network_type_2": {
+        "default": "mdi:signal"
+      },
+      "diag_phone_detected_activity": {
+        "default": "mdi:walk"
+      },
+      "diag_phone_do_not_disturb": {
+        "default": "mdi:bell-off"
+      },
+      "diag_phone_external_storage": {
+        "default": "mdi:harddisk"
+      },
+      "diag_phone_geocoded_location": {
+        "default": "mdi:map-marker"
+      },
+      "diag_phone_hinge_status": {
+        "default": "mdi:screen-rotation"
+      },
+      "diag_phone_internal_storage": {
+        "default": "mdi:harddisk"
+      },
+      "diag_phone_ipv6_addresses": {
+        "default": "mdi:ip-network"
+      },
+      "diag_phone_last_notification": {
+        "default": "mdi:bell"
+      },
+      "diag_phone_last_reboot": {
+        "default": "mdi:clock-outline"
+      },
+      "diag_phone_last_removed_notification": {
+        "default": "mdi:bell"
+      },
+      "diag_phone_last_update_trigger": {
+        "default": "mdi:clock-outline"
+      },
+      "diag_phone_last_used_app": {
+        "default": "mdi:apps"
+      },
+      "diag_phone_light": {
+        "default": "mdi:weather-sunny"
+      },
+      "diag_phone_media_session": {
+        "default": "mdi:music"
+      },
+      "diag_phone_mobile_rx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_mobile_tx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_network_type": {
+        "default": "mdi:signal"
+      },
+      "diag_phone_next_alarm": {
+        "default": "mdi:alarm"
+      },
+      "diag_phone_os_version": {
+        "default": "mdi:android"
+      },
+      "diag_phone_phone_state": {
+        "default": "mdi:cellphone"
+      },
+      "diag_phone_pressure": {
+        "default": "mdi:gauge"
+      },
+      "diag_phone_proximity": {
+        "default": "mdi:access-point"
+      },
+      "diag_phone_public_ip": {
+        "default": "mdi:ip-network"
+      },
+      "diag_phone_remaining_charge_time": {
+        "default": "mdi:battery"
+      },
+      "diag_phone_screen_orientation": {
+        "default": "mdi:screen-rotation"
+      },
+      "diag_phone_screen_rotation": {
+        "default": "mdi:screen-rotation"
+      },
+      "diag_phone_security_patch": {
+        "default": "mdi:android"
+      },
+      "diag_phone_signal_strength_1": {
+        "default": "mdi:signal"
+      },
+      "diag_phone_signal_strength_2": {
+        "default": "mdi:signal"
+      },
+      "diag_phone_sim_1": {
+        "default": "mdi:sim"
+      },
+      "diag_phone_sim_2": {
+        "default": "mdi:sim"
+      },
+      "diag_phone_sleep_confidence": {
+        "default": "mdi:sleep"
+      },
+      "diag_phone_sleep_segment": {
+        "default": "mdi:sleep"
+      },
+      "diag_phone_steps": {
+        "default": "mdi:walk"
+      },
+      "diag_phone_tonal_palette": {
+        "default": "mdi:palette"
+      },
+      "diag_phone_total_rx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_total_tx_gb": {
+        "default": "mdi:swap-vertical"
+      },
+      "diag_phone_volume_accessibility": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_volume_assistant": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_volume_dtmf": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_wifi_bssid": {
+        "default": "mdi:wifi"
+      },
+      "diag_phone_wifi_connection": {
+        "default": "mdi:wifi"
+      },
+      "diag_phone_wifi_ip_address": {
+        "default": "mdi:wifi"
+      },
+      "diag_phone_battery_state": {
+        "default": "mdi:battery-outline",
+        "state": {
+          "charging": "mdi:battery-charging",
+          "full": "mdi:battery"
+        }
+      },
+      "diag_phone_battery_temperature": {
+        "default": "mdi:thermometer"
+      },
+      "diag_phone_charger_type": {
+        "default": "mdi:power-plug",
+        "state": {
+          "none": "mdi:power-plug-off",
+          "usb": "mdi:usb",
+          "wireless": "mdi:battery-charging-wireless"
+        }
+      },
+      "diag_phone_ringer_mode": {
+        "default": "mdi:phone-ring",
+        "state": {
+          "silent": "mdi:bell-off-outline",
+          "vibrate": "mdi:vibrate"
+        }
+      },
+      "diag_phone_screen_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "diag_phone_screen_timeout": {
+        "default": "mdi:timer-outline"
+      },
+      "diag_phone_volume_alarm": {
+        "default": "mdi:alarm"
+      },
+      "diag_phone_volume_call": {
+        "default": "mdi:phone"
+      },
+      "diag_phone_volume_media": {
+        "default": "mdi:volume-high"
+      },
+      "diag_phone_volume_notification": {
+        "default": "mdi:bell-outline"
+      },
+      "diag_phone_volume_ring": {
+        "default": "mdi:phone-ring"
+      },
+      "diag_phone_volume_system": {
+        "default": "mdi:volume-medium"
+      },
+      "diag_phone_wifi_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "diag_phone_wifi_link_speed": {
+        "default": "mdi:speedometer"
+      },
+      "diag_phone_wifi_signal": {
+        "default": "mdi:wifi"
+      },
+      "connection_method": {
+        "default": "mdi:access-point-network"
+      },
+      "connection_reliability": {
+        "default": "mdi:signal"
+      },
+      "last_successful_notification": {
+        "default": "mdi:bell-check-outline"
+      },
+      "last_connection_error": {
+        "default": "mdi:alert-circle-outline"
+      }
+    },
+    "number": {
+      "brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "volume_media": {
+        "default": "mdi:volume-high"
+      },
+      "volume_alarm": {
+        "default": "mdi:alarm"
+      },
+      "volume_notification": {
+        "default": "mdi:bell-outline"
+      },
+      "volume_ring": {
+        "default": "mdi:phone-ring"
+      },
+      "volume_system": {
+        "default": "mdi:volume-medium"
+      },
+      "volume_call": {
+        "default": "mdi:phone"
+      },
+      "volume_dtmf": {
+        "default": "mdi:dialpad"
+      },
+      "volume_accessibility": {
+        "default": "mdi:human"
+      },
+      "volume_assistant": {
+        "default": "mdi:microphone"
+      }
+    },
+    "button": {
+      "update_sensors_now": {
+        "default": "mdi:refresh"
+      },
+      "capture_dashboard": {
+        "default": "mdi:camera-outline"
+      },
+      "restart": {
+        "default": "mdi:restart"
+      },
+      "clear_cache": {
+        "default": "mdi:delete-clock-outline"
+      },
+      "reboot": {
+        "default": "mdi:restart-alert"
+      },
+      "check_update": {
+        "default": "mdi:update"
+      },
+      "find_phone": {
+        "default": "mdi:cellphone-sound"
+      },
+      "stop_ring": {
+        "default": "mdi:bell-off-outline"
+      },
+      "test_notification": {
+        "default": "mdi:bell-check-outline"
+      }
+    },
+    "image": {
+      "last_dashboard": {
+        "default": "mdi:monitor-screenshot"
+      }
+    },
+    "select": {
+      "sensor_update_frequency": {
+        "default": "mdi:timer-outline"
+      },
+      "screen_content": {
+        "default": "mdi:monitor"
+      },
+      "saver_minutes": {
+        "default": "mdi:timer-sand"
+      },
+      "view_channel": {
+        "default": "mdi:source-branch"
+      }
+    },
+    "switch": {
+      "kiosk_protection": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "keep_awake": {
+        "default": "mdi:eye-outline"
+      },
+      "browser_recovery": {
+        "default": "mdi:web-refresh"
+      },
+      "view_overnight": {
+        "default": "mdi:weather-night"
+      }
+    },
+    "update": {
+      "update_view": {
+        "default": "mdi:cellphone-arrow-down"
+      }
+    }
+  }
+}

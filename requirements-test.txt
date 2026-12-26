@@ -1,0 +1,25 @@
+# Test environment only. Core supplies all dependencies at runtime.
+homeassistant==2026.12.3
+# Local browser / emulator lab only
+home-assistant-frontend==20261125.7
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.8
+# Imports pulled in by Core's Mobile App, Cloud, camera and voice platforms
+PyNaCl==1.6.2
+aiohasupervisor==0.11.0
+av==19.0.2
+gazetteer-matcher==1.1.0
+ha-ffmpeg==3.2.2
+hass-nabucasa==2.9.1
+hassil==3.13.1
+home-assistant-intents==2026.12.1
+mutagen==1.48.1
+numpy==2.3.2
+openai==3.26.0
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+PyTurboJPEG==1.8.3
+SQLAlchemy==2.1.9
+fnv-hash-fast==2.0.3
+psutil-home-assistant==0.0.1

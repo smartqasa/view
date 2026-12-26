@@ -108,7 +108,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                     await tablet.report(**readings, kiosk_protection=False)
                     await firmware("0.1.0-beta.11")
                     await playwright.expect(control).not_to_be_checked()
-                    await page.get_by_text("Capture screen shot", exact=True).first.wait_for()
+                    await page.get_by_text("Screen capture", exact=True).first.wait_for()
                     for other in (tablet, phone):
                         with pytest.raises(TimeoutError):
                             await asyncio.wait_for(other.ws.receive_json(), 0.08)
@@ -221,7 +221,7 @@ async def test_device_links_in_browser(lab, unused_tcp_port):
                         ):
                             await page.get_by_text(label, exact=True).first.wait_for()
                         for label in (
-                            "Dashboard capture",
+                            "Screen capture",
                             "View remote maintenance",
                             "Unavailable",
                         ):

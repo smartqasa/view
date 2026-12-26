@@ -162,7 +162,7 @@ class Client:
         )
         if response["success"]:
             assert response["result"]["install_id"] == self.install
-            assert set(response["result"]["features"]) == {"kiosk_protection", "device_permissions"}
+            assert set(response["result"]["features"]) == {"kiosk_protection", "device_permissions", "kiosk_mode"}
         await settle(self.lab.hass)
         return response
 

@@ -23,6 +23,7 @@ from .controls import (
     CONNECTION_DIAGNOSTICS,
     DOMAIN,
     IMAGE,
+    KIOSK_MODE,
     POWER,
     PROTECTION,
     SCREENS,
@@ -300,7 +301,7 @@ def target(hass, entry, row_id, device_id, key):
     report = fleet.report(row)
     if key == PROTECTION and not report.allows(key):
         raise HomeAssistantError(
-            "Enable Remote Kiosk protection and open the View dashboard on this tablet."
+            "Enable Remote Kiosk Mode and open the View dashboard on this tablet."
         )
     if not report.allows(key) or (key == "update_view" and not report.has_update):
         raise HomeAssistantError("Check View permissions and the latest device report.")
@@ -366,7 +367,7 @@ def challenge(hass, connection, msg):
         CAMERA_POPUP,
     ]
     features.extend(("phone_sensors_v1", PHONE_V2, tracking.FEATURE))
-    result = {"nonce": nonce, "features": features}
+    result = {"nonce": nonce, "features": features, "suite": fleet.suite}
     if fleet.app_signer and app_lan.direct_local(current_request.get()):
         features.append(app_lan.FEATURE)
         result["apps_key"] = app_lan.public_key(fleet.app_signer)
@@ -533,7 +534,7 @@ def open_session(hass, connection, msg):
         {
             "install_id": install,
             "device_id": device.id,
-            "features": [PROTECTION, PERMISSIONS],
+            "features": [PROTECTION, PERMISSIONS, KIOSK_MODE],
         },
     )
     fleet.schedule()

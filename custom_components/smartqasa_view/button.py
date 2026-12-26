@@ -149,7 +149,7 @@ class CaptureButton(ViewEntity, ButtonEntity):
             or self.hass.loop.time() - direct[1] > 5
         ):
             raise HomeAssistantError(
-                "Press Capture screen shot directly as an administrator."
+                "Press Screen capture directly as an administrator."
             )
         # Core clears entry.runtime_data on unload, including while we are
         # waiting for the tablet. A stopped fleet ignores refresh requests.

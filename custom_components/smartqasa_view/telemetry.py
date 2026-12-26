@@ -10,8 +10,12 @@ from .controls import (
     BINARY,
     CHANNELS,
     DELAYS,
+    DEVICE_OWNER,
     DIAGNOSTICS,
     FREQUENCIES,
+    KIOSK_MODE,
+    KIOSK_STATE,
+    PROTECTION,
     SCREENS,
     SENSOR_HISTORY,
     SENSOR_TRIGGERS,
@@ -330,6 +334,14 @@ class Batch:
                 raise ValueError
             last = stamp(status.get("last_check_in"), STATUS_AGE, self.replay_floor)
             values = {key: reading(key, value) for key, value in status.items()}
+            if KIOSK_MODE in values or DEVICE_OWNER in values:
+                # A partial update cannot change the meaning of the existing switch.
+                if not KIOSK_STATE <= values.keys() or values["display_mode"] != "Kiosk":
+                    raise ValueError
+                if values[PROTECTION] == "on" and values[DEVICE_OWNER] != "on":
+                    raise ValueError
+                if values[DEVICE_OWNER] == "on" and values[KIOSK_MODE] != values[PROTECTION]:
+                    raise ValueError
         if location is not None:
             if not isinstance(location, dict):
                 raise ValueError

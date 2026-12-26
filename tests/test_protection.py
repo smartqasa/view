@@ -296,7 +296,7 @@ async def test_revocation_cancels_before_and_after_confirmation(kiosk, after_ack
         await settle(kiosk.lab.hass)
         if changes and changes.get(GRANT) is False:
             assert kiosk.state(KEY).state == "off"
-            with pytest.raises(HomeAssistantError, match="Remote Kiosk protection"):
+            with pytest.raises(HomeAssistantError, match="Remote Kiosk Mode"):
                 await change(kiosk)
         else:
             assert kiosk.state(KEY).state == "unavailable"
@@ -411,3 +411,33 @@ async def test_disabled_control_or_diagnostic_prevents_completion(kiosk, key):
     await settle(kiosk.lab.hass)
     assert not (await kiosk.send("confirm", **echo))["success"]
     await refused(task)
+
+
+@pytest.mark.parametrize("owner", [False, True])
+async def test_standard_and_provisioned_confirmation(kiosk, owner):
+    def state(mode):
+        return {**KIOSK, KEY: owner and mode, "kiosk_mode": mode, "view_device_owner": owner}
+
+    await kiosk.report(**state(False))
+    for enabled in (True, False):
+        pending, echo = await dispatch(kiosk, "turn_on" if enabled else "turn_off")
+        assert (await kiosk.send("confirm", **echo))["success"]
+        await kiosk.report(**state(enabled))
+        await pending
+        assert kiosk.state(KEY).state == ("on" if enabled else "off")
+        assert kiosk.state("diag_kiosk_mode").state == kiosk.state(KEY).state
+        assert kiosk.state("diag_view_device_owner").state == ("on" if owner else "off")
+        assert kiosk.state("diag_" + KEY).state == ("on" if enabled and owner else "off")
+
+
+@pytest.mark.parametrize("change", [
+    {"kiosk_mode": True},
+    {"view_device_owner": False},
+    {"view_device_owner": False, "kiosk_mode": True, KEY: True},
+    {"view_device_owner": True, "kiosk_mode": True, KEY: False},
+    {"view_device_owner": True, "kiosk_mode": False, KEY: True},
+])
+async def test_reject_partial_and_inconsistent_protection(kiosk, change):
+    status = {**KIOSK, **change, "last_check_in": dt_util.utcnow().isoformat()}
+    assert not (await kiosk.send("report", status=status))["success"]
+    assert kiosk.state(KEY).state == "unavailable"

@@ -1,16 +1,19 @@
 {
   "domain": "smartqasa_view",
   "name": "SmartQasa View",
-  "codeowners": [],
+  "codeowners": [
+    "@smartqasa"
+  ],
   "config_flow": true,
   "dependencies": [
     "tag",
     "websocket_api"
   ],
-  "documentation": "https://github.com/smartqasa/view-android/tree/main/home-assistant",
+  "documentation": "https://github.com/smartqasa/view",
   "integration_type": "hub",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/smartqasa/view/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.11.0"
+  "version": "0.12.0"
 }

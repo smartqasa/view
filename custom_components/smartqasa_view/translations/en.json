@@ -3,7 +3,7 @@
   "services": {
     "show_camera": {
       "name": "Show camera",
-      "description": "Show a live camera on selected View Kiosk or View Managed tablets. Video starts muted.",
+      "description": "Show a live camera on selected View Kiosk tablets. Video starts muted.",
       "fields": {
         "device_id": {
           "name": "Tablets",
@@ -37,14 +37,14 @@
       "message": "Check that the selected camera and any door lock are available."
     },
     "tablet_unavailable": {
-      "message": "Choose a connected View Kiosk or View Managed tablet that supports camera popups."
+      "message": "Choose a connected View Kiosk tablet that supports camera popups."
     }
   },
   "config": {
     "step": {
       "user": {
         "title": "Set up SmartQasa View",
-        "description": "For a personal phone, install **View** from Google Play. For a tablet with PIN-protected settings, install **View Kiosk** from Google Play. Neither requires device provisioning.\n\nOnly **View Managed** uses QR provisioning as Android Device Owner for full Kiosk protection and managed updates.\n\nSet up this integration once, then sign in and register each device in its app."
+        "description": "For a personal phone, install **View** from Google Play. For a tablet with PIN-protected settings, install **View Kiosk** from Google Play. Neither requires device provisioning.\n\nFor Android lockdown and managed updates, use **Provision Tablet** in the SmartQasa View sidebar on an administrator’s device. Scan the QR code during Android setup.\n\nSet up this integration once, then sign in and register each device in its app."
       }
     },
     "abort": {
@@ -69,7 +69,7 @@
         "user": "Add View device"
       },
       "abort": {
-        "enroll": "Sign in to this home in View, View Kiosk or View Managed and register the device. Removing the device here revokes its registration.\n\nThis home receives the installed View version at registration and on supported reconnects, even with status sharing off. Battery level and other diagnostics require status sharing.\n\nChoose permissions in the app sidebar under View settings. If Suite Pro hides the sidebar, use More → View settings when available.\n\nSupported controls appear on the device page. Kiosk administration requires fresh status. Only an administrator can request a dashboard capture or use Kiosk Mode to change protection on a managed tablet."
+        "enroll": "Sign in to this home in View or View Kiosk and register the device. Removing the device here revokes its registration.\n\nThis home receives the installed View version at registration and on supported reconnects, even with status sharing off. Battery level and other diagnostics require status sharing.\n\nChoose permissions in the app sidebar under View settings. If Suite Pro hides the sidebar, use More → View settings when available.\n\nSupported controls appear on the device page. Kiosk administration requires fresh status. Only an administrator can request a screen capture or use Kiosk Mode to change the tablet’s local restrictions."
       }
     }
   },
@@ -117,7 +117,7 @@
         "name": "Request Location"
       },
       "capture_dashboard": {
-        "name": "Capture screen shot"
+        "name": "Screen capture"
       },
       "restart": {
         "name": "Restart View"
@@ -240,11 +240,17 @@
       "diag_phone_work_profile": {
         "name": "Work profile"
       },
+      "diag_kiosk_mode": {
+        "name": "Kiosk mode active"
+      },
+      "diag_view_device_owner": {
+        "name": "Device owner"
+      },
       "diag_kiosk_protection": {
-        "name": "Kiosk protection"
+        "name": "Android lockdown"
       },
       "diag_view_remote_kiosk_protection": {
-        "name": "Remote Kiosk protection"
+        "name": "Remote Kiosk Mode"
       },
       "push_connected": {
         "name": "View push channel"
@@ -256,7 +262,7 @@
         "name": "Charging"
       },
       "diag_dashboard_capture": {
-        "name": "Dashboard capture"
+        "name": "Screen capture allowed"
       },
       "diag_interactive": {
         "name": "Screen interactive"

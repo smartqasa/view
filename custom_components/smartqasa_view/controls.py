@@ -99,9 +99,11 @@ LEGACY_OPTIONS = {
 }
 PROTECTION = "kiosk_protection"
 PROTECTION_GRANT = "view_remote_kiosk_protection"
+KIOSK_MODE = "kiosk_mode"
+DEVICE_OWNER = "view_device_owner"
+KIOSK_STATE = {PROTECTION, PROTECTION_GRANT, KIOSK_MODE, DEVICE_OWNER}
 BINARY = {
-    PROTECTION,
-    PROTECTION_GRANT,
+    *KIOSK_STATE,
     "charging",
     "dashboard_capture",
     "interactive",
@@ -207,6 +209,11 @@ class Report:
         return self.values.get("display_mode") == "Kiosk"
 
     @property
+    def kiosk_mode(self) -> str | None:
+        """New clients distinguish the app mode from Android lock task enforcement."""
+        return self.values.get(KIOSK_MODE, self.values.get(PROTECTION))
+
+    @property
     def capture_permitted(self) -> bool:
         return (
             self.connected
@@ -296,6 +303,8 @@ class Report:
             )
         if key in MAINTENANCE:
             return self.values.get("view_remote_maintenance") == "on"
+        if self.values.get(DEVICE_OWNER) == "off" and (key in UPDATES or key == "reboot"):
+            return False
         if key == "reboot":
             if self.values.get("view_remote_updates") not in ("on", "off"):
                 return False

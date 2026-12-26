@@ -30,8 +30,8 @@ MAX_BYTES = 524288
 MAX_EDGE = 1600
 INVALID = "View returned an invalid dashboard image."
 DECLINED = "View declined or could not capture the dashboard."
-DISCONNECTED = "Dashboard capture cancelled. Check the connection and permissions."
-EXPIRED = "Dashboard capture timed out. Check that View is open and opted in."
+DISCONNECTED = "Screen capture cancelled. Check the connection and permissions."
+EXPIRED = "Screen capture timed out. Check that View is open and opted in."
 
 
 def validate_jpeg(data: bytes) -> bytes | None:
@@ -211,7 +211,7 @@ def claim(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: 
     ):
         connection.send_result(msg["id"], {"handler_id": handler, "request_id": pending.request_id})
         return
-    connection.send_error(msg["id"], "not_authorized", "No matching dashboard capture.")
+    connection.send_error(msg["id"], "not_authorized", "No matching screen capture.")
 
 
 async def request_capture(button: ViewEntity, image: DashboardImage, user: User) -> None:
@@ -220,7 +220,7 @@ async def request_capture(button: ViewEntity, image: DashboardImage, user: User)
     if len(fleet.captures) >= MAX_PENDING or any(
         pending.button.source_id == button.source_id for pending in fleet.captures.values()
     ):
-        raise HomeAssistantError("A dashboard capture is already in progress. Try again later.")
+        raise HomeAssistantError("A screen capture is already in progress. Try again later.")
     source, channel = target(button.hass, button.entry, button.row_id, button.device_id, CAPTURE)
     pending = Pending(
         button,

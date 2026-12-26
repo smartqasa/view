@@ -138,6 +138,10 @@ class KioskModeSwitch(ViewSwitch):
     _direct = None
 
     @property
+    def is_on(self) -> bool | None:
+        return self.report.kiosk_mode == STATE_ON if self.available else None
+
+    @property
     def available(self):
         # A fresh reading remains meaningful when View temporarily loses
         # focus or withdraws write access. target() always rechecks authority.
@@ -221,14 +225,14 @@ class KioskModeSwitch(ViewSwitch):
             self.hass, self.entry, self.row_id, self.device_id, self.key
         )
         if channel is not direct[3] or channel.protection or self.is_on is None:
-            raise HomeAssistantError("Wait for the tablet to report Kiosk protection.")
-        current = channel.fleet.report(row).values[self.key] == STATE_ON
+            raise HomeAssistantError("Wait for the tablet to report Kiosk Mode.")
+        current = channel.fleet.report(row).kiosk_mode == STATE_ON
         if current == desired:
             return
         change = ProtectionChange(self, channel, user.id, desired)
         if not await change.run():
             raise HomeAssistantError(
-                "View did not confirm the requested Kiosk protection state. Check the tablet."
+                "View did not confirm the requested Kiosk Mode state. Check the tablet."
             )
 
 
@@ -279,7 +283,7 @@ class ProtectionChange:
         if not self.switch.linked or not report.allows(PROTECTION):
             self.finish(False)
         elif new_status:
-            matches = (report.values[PROTECTION] == STATE_ON) == self.desired
+            matches = (report.kiosk_mode == STATE_ON) == self.desired
             if self.confirmed or matches:
                 # A change before confirmation supersedes the remote request.
                 self.finish(self.confirmed and matches)

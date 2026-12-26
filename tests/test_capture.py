@@ -746,7 +746,7 @@ async def test_native_device_controls_in_browser(tablet, unused_tcp_port, monkey
                 await playwright.expect(updates).to_be_checked(checked=desired)
             readings.update(interactive=True, screen_content="Dashboard")
             await tablet.report(**readings)
-            item = page.get_by_role("listitem").filter(has_text="Capture screen shot")
+            item = page.get_by_role("listitem").filter(has_text="Screen capture")
             press_button = item.get_by_role("button", name="Press", exact=True)
             previous = tablet.state(IMAGE).state
             for width, height in ((640, 360), (540, 960)):

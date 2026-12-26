@@ -89,6 +89,7 @@ const shapes = {
 };
 const logo = `<svg viewBox="682 772 171 124"><path fill-rule="evenodd" fill="#845D20" d="M709,827 L752,795.9 Q758,791.3 764.4,794.3 L792.8,807.4 V794.2 H805.1 V813.2 L828.6,824.3 Q819.5,823.5 813.6,820.8 L762.4,799.6 Q759,798.1 756,799.8 Z M797,798.8 V809.3 L800.4,810.9 V798.8 Z"/><path transform="translate(34 0)" fill-rule="evenodd" fill="#252828" d="M749.1,879.8 V858.1 C745.1,862.9 739.6,865.3 733,865.3 C721.5,865.3 712.8,857.6 712.8,846.8 C712.8,836 721.4,828.5 733,828.5 Q743.2,828.5 749.1,835.9 V829.5 H754 V879.8 Z M718,846.8 C718,854.9 724.7,860.9 733.6,860.9 C742.4,860.9 749.2,854.8 749.2,846.8 C749.2,838.8 742.4,832.9 733.6,832.9 C724.7,832.9 718,838.8 718,846.8 Z"/></svg>`;
 const paths = {
+  qr: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M6 6h1v1H6z M17 6h1v1h-1z M6 17h1v1H6z M14 14h2v3h-2v4 M20 14v1 M18 21v-3h3v3",
   favorites: "M12 2.8 14.9 8.7 21.5 9.6 16.7 14.3 17.9 20.9 12 17.8 6.1 20.9 7.3 14.3 2.5 9.6 9.1 8.7Z",
   scenes: "M3 7 12 2 21 7 12 12Z M3 12 12 17 21 12M3 17 12 22 21 17",
   status: "M2 12H6L9 4 14 20 17 12H22",
@@ -131,6 +132,31 @@ const styles = `
 .titlebar{position:sticky;top:0;z-index:2;color:var(--ink);background:var(--card);border-bottom:1px solid var(--line);height:64px;padding:0 25px 0 8px}
 .titlebar a{font-size:14px;text-decoration:none;color:inherit;padding:10px;border-radius:8px}
 .titlebar a:hover{text-decoration:underline}
+.panelActions{display:flex;align-items:center;gap:12px;font-size:14px}
+@container workspace (max-width:500px){
+ .app .titlebar{height:auto;flex-wrap:wrap;gap:0;padding:4px 12px 10px}
+ .panelActions{width:100%;justify-content:space-between;gap:4px}
+ .panelActions .plain{padding:0 10px}
+}
+.dialog:has(.enrollment)>.heading{margin-bottom:10px}
+.enrollment{display:grid;gap:10px;font-size:14px}
+@media(min-width:650px){
+ .app~.dialog:has(.enrollment){max-width:min(820px,96vw);padding:20px}
+ .enrollment{grid-template-columns:1fr 1fr;column-gap:24px;align-items:center}
+ .enrollment .code{grid-area:1/1/6/2;align-self:start}
+ .enrollment .code:empty{align-self:stretch;background:var(--subtle);border-radius:10px}
+}
+@media(max-width:649px){
+ .app~.dialog:has(.enrollment){padding:16px}
+}
+.enrollment label{display:flex;gap:12px;align-items:center;justify-content:space-between;font-weight:500}
+.enrollment select{border-radius:8px;padding:9px 15px;min-height:42px;color:var(--ink);background:var(--card);border:1px solid var(--handle)}
+.enrollment .code img{width:min(100%,348px,max(222px,100vh - 120px));height:auto;margin:auto;background:white;border:10px solid white;image-rendering:pixelated}
+.enrollment .verification{display:grid;gap:4px;overflow-wrap:anywhere}
+.enrollment .verification strong{font-size:16px}
+.enrollment .plain{justify-self:end}
+.enrollment .cached{color:var(--warning)}
+.enrollment .error{color:var(--error)}
 *{box-sizing:border-box}h1,h2,h3,p{margin:0}svg,img{display:block;flex-shrink:0}svg{width:21px;height:21px}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button{background:none;border:0;line-height:1.24;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;font-weight:500;white-space:nowrap}
 [hidden]{display:none!important}
 button:disabled{opacity:.42;cursor:default}button:enabled:hover{background-color:var(--subtle)}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
@@ -387,7 +413,12 @@ const template = /* HTML */ `
   <div class="app">
     <header class="titlebar">
       <div class="row"><ha-menu-button></ha-menu-button><span class="product">SmartQasa View</span></div>
-      <a id="apps" href="/smartqasa-view-apps">View apps</a>
+      <div class="panelActions">
+        <a id="apps" href="/smartqasa-view-apps">View apps</a>
+        <button type="button" id="provision" class="plain" hidden>
+          <i data-ic="qr"></i>Provision Tablet
+        </button>
+      </div>
     </header>
     <main>
       <div class="row space hero">
@@ -705,6 +736,7 @@ class ViewAuto extends HTMLElement {
           this.$(b).setAttribute("aria-pressed", id === b);
         };
     }
+    this.$("provision").onclick = () => this.provisionTablet();
     this.$("apps").onclick = (event) => {
       if (this.unsaved() && !window.confirm("Leave the editor and discard unsaved changes?"))
         event.preventDefault();
@@ -725,6 +757,9 @@ class ViewAuto extends HTMLElement {
     const old = this._hass;
     this._hass = value;
     this.menu.hass = value;
+    this.$("provision").hidden = value.user?.is_admin !== true;
+    if (this.$("provision").hidden && this.$("dialog").querySelector(".enrollment"))
+      this.$("dialog").close();
     this.toggleAttribute(
       "dark",
       value.themes?.darkMode ?? window.matchMedia("(prefers-color-scheme: dark)").matches,
@@ -1144,6 +1179,95 @@ class ViewAuto extends HTMLElement {
     );
     dialog.showModal();
   }
+  provisionTablet() {
+    const hass = this._hass;
+    if (!this.isConnected || hass?.user?.is_admin !== true) return;
+    const dialog = this.$("dialog");
+    const channel = node("select", null, new Option("Stable", "stable"), new Option("Beta", "beta"));
+    const code = node("div", "code");
+    const status = node("div", "verification");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-atomic", "true");
+    const retry = button("Retry", "plain", () => load(), "Retry");
+    const card = node(
+      "div",
+      "enrollment",
+      node("p", null, "View Kiosk for Home Assistant"),
+      node("label", null, "Release channel", channel),
+      code,
+      status,
+      node("p", "muted", "On a new or factory-reset tablet, tap the Android welcome screen six times in one spot. Scan this code and connect to Wi-Fi. Android downloads View Kiosk and grants Device Owner access during setup."),
+      retry,
+    );
+    let request = 0;
+    const load = async () => {
+      const ticket = ++request;
+      const choice = channel.value;
+      const current = () =>
+        ticket === request && dialog.open && card.isConnected && channel.value === choice &&
+        this._hass?.connection === hass.connection && this._hass.user?.id === hass.user.id &&
+        this._hass.user?.is_admin === true;
+      if (!current()) return;
+      code.replaceChildren();
+      retry.disabled = true;
+      status.className = "verification";
+      status.textContent = "Checking the " + channel.selectedOptions[0].text + " release…";
+      try {
+        const result = await hass.callWS({
+          type: "smartqasa_view/v1/provision_tablet",
+          channel: choice,
+        });
+        if (!current()) return;
+        const { version, image, cached, verified_at } = result;
+        if (
+          result.channel !== choice || typeof version !== "string" || !version.trim() ||
+          typeof cached !== "boolean" || typeof verified_at !== "string" ||
+          !Number.isFinite(Date.parse(verified_at)) || typeof image !== "string" ||
+          !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(image)
+        ) throw new Error("Invalid enrollment response");
+        const qr = new Image();
+        qr.alt = "Scan to provision View Kiosk " + version;
+        qr.src = image;
+        await qr.decode();
+        if (!current()) return;
+        if (qr.naturalWidth !== qr.naturalHeight) throw new Error("Invalid code dimensions");
+        code.replaceChildren(qr);
+        status.replaceChildren(
+          node("strong", null, channel.selectedOptions[0].text + " · " + version),
+          node("span", "muted", "Verified " + new Date(verified_at).toLocaleString()),
+        );
+        if (cached)
+          status.append(node("span", "cached", "Showing the last verified code. Retry online to check for a newer release."));
+      } catch (error) {
+        if (!current()) return;
+        status.classList.add("error");
+        switch (error?.code) {
+          case "unauthorized":
+          case "not_authorized":
+            status.textContent = "Open SmartQasa View with a Home Assistant administrator account.";
+            break;
+          case "unknown_command":
+            status.textContent = "Update the SmartQasa View integration to provision tablets.";
+            break;
+          case "not_loaded":
+            status.textContent = "The SmartQasa View integration is not ready. Retry after it loads.";
+            break;
+          case "enrollment_withdrawn":
+            status.textContent = "This release was withdrawn. Retry when a replacement is available.";
+            break;
+          default:
+            status.textContent = "No verified code is available. Check this home’s internet connection and retry.";
+        }
+      } finally {
+        if (current()) retry.disabled = false;
+      }
+    };
+    channel.onchange = load;
+    this.popup("Provision Tablet", card);
+    dialog.addEventListener("close", () => card.remove(), { once: true });
+    load();
+  }
+
   editTab(i) {
     const d = this.d;
     const adding = i === undefined;

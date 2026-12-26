@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import timedelta
 from itertools import count
+from pathlib import Path
 from types import MappingProxyType
 
 from homeassistant.components import websocket_api
@@ -20,7 +21,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import slugify
 
-from . import android_auto, app_lan, camera_popup, managed, phone, tracking
+from . import android_auto, app_lan, camera_popup, enrollment, managed, phone, tracking
 from .capture import claim
 from .controls import (
     CAPTURE,
@@ -28,6 +29,7 @@ from .controls import (
     DOMAIN,
     FINDER,
     IMAGE,
+    KIOSK_STATE,
     PROTECTION,
     PROTECTION_GRANT,
     SENSOR_UPDATES,
@@ -135,6 +137,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         open_session,
         report_status,
         scan_tag,
+        enrollment.provision_tablet,
         android_auto.auto_list,
         android_auto.auto_save,
         android_auto.auto_get,
@@ -162,9 +165,23 @@ async def async_migrate_entry(hass, entry):
     return True
 
 
+def _suite_present(root: Path) -> bool:
+    """Recognize installed Suite assets for appearance only, never for authorization."""
+    try:
+        if not (root / "smartqasa/packages/configuration.yaml").is_file():
+            return False
+        with (root / "www/smartqasa/portal/edition.txt").open("rb") as marker:
+            return marker.read(32).strip() in {b"community", b"pro"}
+    except OSError:
+        return False
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     entry.runtime_data = fleet = Fleet(hass, entry)
+    fleet.suite = await hass.async_add_executor_job(_suite_present, Path(hass.config.config_dir))
     fleet.app_signer = await app_lan.load_signer(hass, entry)
+    fleet.enrollment = enrollment.Enrollment(hass)
+    await fleet.enrollment.setup(entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     fleet.start()
     await setup_panel(hass, entry)
@@ -204,6 +221,7 @@ class Fleet:
         self.channels = {}
         self.sessions = {}
         self.challenges = {}
+        self.suite = False
         self.app_signer = None
         self.managed = managed.Manager(self)
         self.challenge_order = count(1)
@@ -353,8 +371,8 @@ class Fleet:
         connected = bool(session and session.valid())
         # An earlier subscription's status cannot arm a replacement socket.
         if not connected or not batch or session.protection_stamp != batch.last:
-            values.pop(PROTECTION, None)
-            values.pop(PROTECTION_GRANT, None)
+            for key in KIOSK_STATE:
+                values.pop(key, None)
         for key in list(values):
             entity = self.entities.get(f"{install}_diag_{key}")
             if entity and not entity.linked:
@@ -739,8 +757,8 @@ class Fleet:
             ):
                 session.protection_stamp = batch.last
             else:
-                batch.values.pop(PROTECTION, None)
-                batch.values.pop(PROTECTION_GRANT, None)
+                for key in KIOSK_STATE:
+                    batch.values.pop(key, None)
             data = dict(row.data)
             if status is None or session.order >= batch.reading_source:
                 batch.reading_source = max(batch.reading_source, session.order)

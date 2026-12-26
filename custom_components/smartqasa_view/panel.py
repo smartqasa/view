@@ -6,9 +6,9 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.setup import async_when_setup
 
 PANEL = "smartqasa-view-apps"
-MODULE = "/smartqasa_view/apps-0.4.1.js"
+MODULE = "/smartqasa_view/apps-0.12.0.js"
 AUTO_PANEL = "smartqasa-view"
-AUTO_MODULE = "/smartqasa_view/auto-0.8.0.js"
+AUTO_MODULE = "/smartqasa_view/auto-0.12.0.js"
 
 
 async def setup_resources(hass):

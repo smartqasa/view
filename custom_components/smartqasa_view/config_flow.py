@@ -1,7 +1,12 @@
 """One tile, one row per registration, links to the existing device pages."""
 
 import probatio
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigSubentryFlow, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigSubentryFlow,
+    OptionsFlow,
+)
 from homeassistant.core import callback
 
 from .controls import DOMAIN

@@ -125,10 +125,10 @@ class ViewApps extends HTMLElement {
           <div id="error" class="note" role="alert" hidden></div>
           <div id="content" hidden>
             <div class="selection">
-              <label>View Managed tablet<select id="device"></select></label>
+              <label>provisioned View Kiosk tablet<select id="device"></select></label>
               <span id="ready" class="chip"></span>
             </div>
-            <p class="note" id="setup" hidden>On the enrolled View Managed tablet, enable Remote app management and return to the dashboard.</p>
+            <p class="note" id="setup" hidden>On the provisioned View Kiosk tablet, enable Remote app management and return to the dashboard.</p>
             <section class="padded">
               <div class="row">
                 <div class="symbol"><ha-icon icon="mdi:download-outline"></ha-icon></div>

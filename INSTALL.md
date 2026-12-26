@@ -1,75 +1,34 @@
-# SmartQasa View for Home Assistant 0.11.0
-
-Each installation needs a View client with direct registration v1. Before
-upgrading from **0.3.0** or **0.3.1**, [review saved controls and automation
-targets](#upgrading-direct-registrations).
-Android beta.9 supports direct registration but predates the separate apps
-and remote Kiosk protection. Android beta.8 and earlier use Mobile App.
-If your home still relies on those clients, see [Switching from an earlier
-version](#switching-from-an-earlier-version) before upgrading.
+# Installing View for Home Assistant
 
 ## Choose the Android app
 
-- **View** is the personal app on Google Play.
-- **View Kiosk** is the dedicated dashboard on Google Play. It protects
-  settings with a PIN and needs no QR enrollment or device management.
-- **View Managed** uses QR enrollment during initial Android setup on a
-  supported, unconfigured device. The app becomes Android Device Owner.
-  Suite Pro includes the code under **More → Administration → Provision Tablet**.
-  Update existing devices in place through their original channels.
-  Starting with beta.20, the same enrollment code works on supported tablets
-  running Android 10 or later. Android 10 and 11 use their built-in setup flow.
-  They support remote and automatic View updates and reboot after Device Owner
-  enrollment. If already running beta.19 or earlier on Android 10 or 11, install
-  the signed beta.21 APK over the existing app once. Keep the registration.
-  Protected app launch requires Android 11 or later. Managing third-party apps
-  requires Android 12 or later.
-  On a new tablet, beta.19 starts View on boot and preselects remote controls
-  and updates during setup. Review these choices before saving. Kiosk protection
-  stays off until enabled. Updating an enrolled tablet keeps its saved choices.
-  View Managed beta.18 adds local phase brightness and volume controls
-  under **More → This Device**. On a trusted connection, Portal timers and
-  alarms use Android’s Alarms volume while the dashboard stays open.
-  View Managed beta.17 keeps the tablet’s current settings when you sign
-  back in to the same home. Review any settings reset by an earlier build.
-  It keeps the sign-in address introduced in beta.15. When upgrading from
-  beta.14 or earlier, sign in again and review permissions. Keep the
-  existing registration.
+| Device | Install | Result |
+| --- | --- | --- |
+| Personal phone | View for Home Assistant from Google Play | Personal controls, sensors, notifications and optional tracking |
+| Tablet already in use | View Kiosk for Home Assistant from Google Play | Standard Kiosk Mode, local PIN and supported remote controls |
+| New or deliberately reset tablet | Scan the Provision Tablet code during Android setup | View Kiosk with Android Device Owner protection, reboot and managed updates |
 
-Update Suite before installing **View Managed 0.1.0-beta.21** or
-**View Kiosk internal.4** if you use the Portal screensaver. Configure the timer,
-display and motion sensitivity in the [Portal editor](../../app/CONFIGURATION.md#portal-screensaver).
-These clients report motion when enabled and leave the timer to Portal.
+An existing managed tablet keeps its package, signing identity, permissions, registration and update channel.
+Use its installed updater. The Play apps cannot replace an enrolled installation in place.
 
-New installs have a fixed configuration. Both Play apps can coexist. Personal
-View and View Managed share a package ID with different signing keys, so
-they cannot coexist or update one another.
+## Select one integration updater
 
-## Install through SmartQasa Suite
+- **Standalone with HACS** — Open HACS, choose Custom repositories and add https://github.com/smartqasa/view as an Integration. Download SmartQasa View, then restart Home Assistant. This requires repository access.
+- **Standalone with a ZIP** — Follow the [manual installation instructions](#manual-installation-of-the-integration-zip).
+- **Suite** — Use its pinned package if Suite manages this component. Where HACS already manages a compatible copy, keep it external. Check the installer report before transferring ownership. Never delete a working config entry to change updater.
 
-Both Suite editions and their beta builds use the same integration.
-Use a build that includes **View 0.11.0**. Suite supplies the files. It
-does not install a client, enroll devices or grant remote permissions.
+On first installation, open **Settings → Devices & services → Add integration → SmartQasa View** as an administrator. Set up one entry for the home. Register each phone or tablet from the app after signing in. An ordinary Home Assistant account can register a device. Only grant the controls that device needs. Standalone operation needs no Suite, Portal, HA Utilities or Companion app.
 
-1. Back up Home Assistant and Suite, install or update Suite and start it.
-   Wait for any Core restart and for Suite to report `installed` or
-   `current`. Check `view_setup` in the Suite log. Refresh the browser.
-2. As an administrator, open **Settings → Devices & services**. Keep the
-   **SmartQasa View** tile if present. Otherwise select **Add integration →
-   SmartQasa View** once for this home. Mobile App is optional.
-3. In the compatible View app, sign in to this home, name the device and
-   explicitly register it. A regular account works. Two devices can use
-   the same account. Each installation keeps its own key for this home.
-4. Under **SmartQasa View → Phones and tablets**, expand the registration
-   if necessary. Tap the row showing the name, model and entity count to
-   open the Home Assistant device page. Supported actions appear automatically
-   under **Controls** and **Configuration**. Choose permissions in
-   [View settings](#open-view-settings) on that device. **Add View device**
-   explains where to start registration.
+## Provision a tablet
 
-Use HTTPS or explicitly approve local HTTP for this home network in View.
-HTTP carries login traffic, commands, location and images unencrypted.
-App downloads still require HTTPS.
+1. Use a second screen signed in as a Home Assistant administrator. Open **SmartQasa View → Provision Tablet**. A compatible View Kiosk drawer or Portal’s Administration menu can display the same code. A local PIN alone cannot authorize enrollment.
+2. Check the version and channel. Stable is selected first. Choose Beta explicitly if you participate in testing. Use Retry to recheck the catalog. An offline screen can show its most recent verified code for up to 30 days. The new tablet still needs internet access to download the APK.
+3. On a new or intentionally factory-reset supported Android tablet, tap the welcome screen six times, connect to Wi-Fi when prompted and scan the code. Completing setup makes View Kiosk the Android Device Owner. The code contains an installer address and digest, without home credentials.
+4. Sign in to Home Assistant on that tablet, register it and configure the PIN and recovery method. Check ownership and the lockdown indicator separately before relying on enhanced controls.
+
+If the code is withdrawn or unavailable, check connectivity and use Retry. Do not reset an existing tablet to update its app.
+
+## Connect the device
 
 ### Open View settings
 
@@ -77,7 +36,7 @@ In all three apps, open the Home Assistant sidebar and
 choose **View settings**. If Home Assistant shows its standard labels, use
 **App settings** as a regular user or **Settings → Companion app** as an
 administrator. When Suite Pro hides the sidebar on a live dashboard, use
-**More → View settings** if the site permits More. Both kiosk apps check the
+**More → View settings** if the site permits More. Both Kiosk variants check the
 local PIN. In the new drawer choose **Settings** for grouped controls
 including **Android Settings** where available. **Reload Dashboard** and
 **Exit View** are on the first screen. Settings remain available offline.
@@ -86,7 +45,7 @@ including **Android Settings** where available. **Reload Dashboard** and
 
 Review the selected permissions at registration. They vary by app, version
 and Android management status. Revisit **View settings → Settings** to
-change them. An upgrade preserves your choices. Remote Kiosk protection
+change them. An upgrade preserves your choices. Remote Kiosk Mode
 requires permission on the tablet and a working local PIN.
 
 ## Upgrading direct registrations
@@ -102,14 +61,14 @@ asks for a second set of permissions.
   boxes. Those actions stay disabled. To restore one, go to **Settings →
   Devices & services → Entities**, include disabled entities in the filter,
   open the entity settings, turn on **Enabled** and save. Allow the device to
-  reconnect. For capture, check both **Capture screen shot** and **Last dashboard
+  reconnect. For capture, check both **Screen capture** and **Last dashboard
   image**. For the finder, check **Find my phone** and **Stop ringing**.
   Hiding an entity only changes visibility.
 - Before updating, check automations that call `button.press` for **Restart
   View**, **Clear View cache and reload**, **Reboot Android device**,
   **Find my phone** or **Stop ringing**. Specify the button entity ID or
   an explicit list of button entity IDs. Targeting only an area, device,
-  group, label or all buttons cannot trigger these actions. **Capture screen shot**
+  group, label or all buttons cannot trigger these actions. **Screen capture**
   and **Kiosk Mode** still require a direct administrator action on one device.
 
 ### Installed View version
@@ -122,7 +81,7 @@ stays on beta.10 until the device confirms beta.11 is installed.
 - Compatible clients report the installed version when they reconnect, even
   with **Share with this home** off. This requires no additional permissions
   and shares no battery, location or other status data.
-- View Managed beta.11, View internal.4 and View Kiosk internal.1 update
+- The earlier Managed beta.11, View internal.4 and View Kiosk internal.1 update
   Firmware through a shared status report containing
   the installed version. If sharing is already on, open View in the foreground
   to let it report. The **View installed version** sensor can stay disabled.
@@ -192,7 +151,7 @@ on for Kiosk and Managed, off on personal View. A tap starts the microphone.
 
 ### Connection and diagnostics
 
-In personal View, View Kiosk or View Managed, open **View settings → Connection
+In View or View Kiosk, open **View settings → Connection
 and diagnostics**. **Test connection** checks the route, sign-in and device
 registration. **Persistent connection** controls background connectivity.
 **Automatic** connects when an enabled feature needs it. **Always** can use
@@ -269,7 +228,7 @@ registrations under Mobile App, such as Suite Pro Beta 0.1.22 with View 0.2.2.
 
 ## Tracking and notifications
 
-Use personal View internal.13, View Kiosk internal.8 or View Managed beta.21
+Use personal View internal.13, View Kiosk internal.8 or the earlier Managed beta.21
 with View 0.6.0. Location is optional and separate from device status.
 Under **Status and location**, allow location access on the device. Choose
 precise location and all-time access for background operation.
@@ -514,8 +473,7 @@ refresh. The second sets a tablet’s media volume to Android step 6.
 | `command_persistent_connection` | Set `persistent` to `always`, `home_wifi`, `screen_on` or `never`. Requires an administrator or a system automation and permission on the device. |
 
 Update the integration to 0.11.0 and install a matching app, then reconnect.
-Volume and display commands require an available control on View Kiosk or
-View Managed.
+Volume and display commands require an available control on View Kiosk.
 The same device permissions and Home Assistant entity permissions apply
 as when using the corresponding controls directly. Commands also accept
 `ttl`, `priority` and `confirmation`. Unsupported commands or invalid fields
@@ -554,60 +512,19 @@ The automation may already have run.
 
 ## Control a kiosk
 
-Volume, display, maintenance, cache clearing, reboot, updates and capture
-require **View Kiosk** or **View Managed**. Enable status sharing and grant each
-permission locally. Keep the dashboard in the foreground with dialogs closed.
-Reboot and managed updates also require View Managed as Android Device Owner.
-On beta.10 and earlier compatible managed clients, reboot requires **Remote
-maintenance**. Remote updates can be off. On beta.11, finder and reboot have separate
-permissions. Their grants expire after seven minutes without a new report.
-
-Wait for a fresh Kiosk report after a restart. Keep **Last check-in**,
-**Display mode** and the relevant diagnostics enabled. Withdrawing status,
-disconnecting, receiving a Phone report or letting status expire cancels
-pending administration and clears the saved image. Previously available
-controls can remain listed as unavailable. Check the result after any action.
+Both View Kiosk variants can share status and accept authorized remote actions. Choose permissions on the tablet. Older app versions advertise fewer controls. Unavailable readings never confirm a successful change.
 
 ### Kiosk Mode
 
-On eligible **View Managed** tablets, the **Kiosk Mode** switch under **Controls**
-changes the tablet's **Kiosk protection**. Turning it on locks Android to the
-dashboard. Turning it off releases that restriction. The app, configuration
-and PIN stay unchanged. Google Play installs have no protection switch.
+Set a local PIN, check recovery and enable remote Kiosk Mode access on the tablet. With the dashboard open and status sharing enabled, a Home Assistant administrator can use the Kiosk Mode switch directly on one tablet’s device page. The switch waits for a fresh acknowledgement. It cannot be used by an automation to bypass local consent.
 
-1. On a compatible Android Device Owner installation, set a PIN. Verify
-   local recovery with that PIN while offline. Enable status sharing and
-   explicitly allow remote changes to Kiosk protection on the tablet.
-2. Return to the foreground dashboard. As a Home Assistant administrator
-   with control access, open the tablet's device page. Use **Kiosk Mode**
-   directly on one tablet. The tablet account may be a regular user.
-   Automations and area, group or device targets cannot change protection.
-3. Check **Kiosk protection** under **Diagnostic** for the reported result.
-   **Remote Kiosk protection** shows permission. If the device does not
-   confirm within 20 seconds, check the tablet before trying again.
-   Commands do not queue for reconnection.
-
-Older clients without these diagnostics have no switch. A fresh report
-shows actual protection even if remote changes are disabled. An offline
-tablet or stale report makes the switch unavailable.
+Standard protects the app’s drawer and exit. Android system navigation may remain available. On a provisioned device, Android lockdown confirms actual lock task enforcement. Device Owner is a separate diagnostic. Owner-only features remain unavailable on an unprovisioned device even if the APK supports enrollment. A previously enrolled app may still report only Kiosk protection.
 
 ### Display and updates
 
-On a compatible tablet **View display** and **Display state** report
-**Screensaver** when the Portal screensaver is visible. Select **Dashboard**
-to return to Portal. Only Portal starts the screensaver on these clients.
-Older clients can retain their own timer. View Managed beta.12 can remove
-its blank cover but cannot dismiss the Portal screensaver remotely.
+Use View Kiosk’s own screensaver on ordinary Home Assistant dashboards. When Portal supplies the idle timer, its settings take priority, including Never. The tablet preserves local preferences for when it returns to another dashboard.
 
-With **Remote updates** enabled on View Managed, **Automatic updates**
-changes the overnight schedule. Wait for the tablet to report the change.
-Google Play manages updates for the two Play apps.
-
-After an explicit report, Home Assistant may disable unused Finder or GPS
-entities and obsolete timer or volume controls. A temporary disconnect
-does not trigger this change. User names, hidden entities and earlier
-opt-outs carry over. Re-enabling a feature can trigger a brief integration
-reload while its automatically disabled entities return.
+**Restart View** reopens the app. **Reboot Android** restarts the tablet and requires ownership. Both require the appropriate permission. On provisioned tablets enable **Remote updates** to check for and apply approved updates through the tablet’s selected channel. Keep the existing signing identity and installation. Standard installations update through Google Play.
 
 ## Android Auto
 
@@ -615,7 +532,7 @@ Sign in to Home Assistant as an administrator and open **SmartQasa View**
 (`/smartqasa-view`) in the sidebar. Choose a personal Android phone under
 **View phone**. Each registration has its own layout. You can edit a phone’s
 layout while it is offline. If it is missing, open View on the phone and
-connect to this home. View Kiosk and View Managed are excluded.
+connect to this home. Tablet installations are excluded.
 
 1. Under **Driving tabs**, create two to four tabs. Give each a short title
    of up to 14 characters, an icon and a grid or list layout.
@@ -654,13 +571,10 @@ running scripts cannot be triggered again from the car.
 
 ## View apps
 
-In either edition, sign in as a Home Assistant administrator and open
-**More → Administration → View apps** in Portal. When the integration has
-registered its panel, this opens the same page as **View apps** in the Home
-Assistant sidebar (`/smartqasa-view-apps`). A Portal PIN alone cannot open it.
+Sign in as a Home Assistant administrator and open **View apps** in the sidebar. In Portal, **More → Administration → View apps** opens the same panel.
 
-Use **View Managed beta.12** or a compatible later build on an Android
-Device Owner tablet. The Play apps and View Managed through beta.11 lack
+Use a compatible provisioned View Kiosk build on an Android
+Device Owner tablet. The Play apps and earlier Managed builds through beta.11 lack
 this feature. Keep the dashboard open. The tablet can use a regular account with status sharing off.
 Kiosk protection can stay on and settings can stay locked during installation.
 
@@ -669,7 +583,7 @@ this home. To use local HTTP, first select the trusted home network and turn
 on **Local HTTP access** under **Remote administration**. If app management
 was already enabled for HTTPS, turn it off and back on to include local access.
 
-**Trusted local HTTP.** Use a View Managed build with signed local app
+**Trusted local HTTP.** Use a provisioned View Kiosk build with signed local app
 management. Connect directly using a private address or `.local` name.
 The HTTP panel only shows tablets using signed local connections. Use
 verified HTTPS for other tablets, reverse proxies or access outside the
@@ -694,12 +608,12 @@ alter an administrator’s request.
 The panel keeps no catalog and cannot launch apps or update View itself.
 Portal app shortcuts still open apps only on the device where someone taps.
 
-## Capture the dashboard once
+## Screen capture
 
-Check **Capture screen shot** in **View settings** on the kiosk. The tablet
+Check **Screen capture** in **View settings** on the kiosk. The tablet
 account can be a regular user. Granting permission never requests a capture.
 
-An administrator presses **Capture screen shot** on one device page. Under
+An administrator presses **Screen capture** on one device page. Under
 **Sensors**, open **Last dashboard image** and check the timestamp. Allow
 up to 30 seconds. An unsuccessful request can leave an earlier image visible.
 Opening the image never requests another capture. Only the latest validated
@@ -720,19 +634,6 @@ key or clearing app storage requires explicit registration again.
 
 ## Manual installation of the integration ZIP
 
-Use this procedure only where Suite does not manage the View files.
+For a standalone manual install, download the release archive named `smartqasa_view-<version>.zip`. It contains a config-root-relative `custom_components/smartqasa_view/` directory. Replace only that directory. Keep Home Assistant’s registry, config entries and storage intact. Restart Home Assistant and confirm the expected integration version. If the entry already exists, use it.
 
-1. Back up Home Assistant and the existing component folder. Extract
-   `smartqasa_view-0.11.0.zip` to a temporary folder. Replace only
-   `/config/custom_components/smartqasa_view/` with the extracted
-   `custom_components/smartqasa_view/` folder, leaving other integrations
-   alone. This removes the obsolete `mobile.py` and `links.js` files.
-2. Verify `/config/custom_components/smartqasa_view/manifest.json` shows
-   0.11.0. Restart Core, refresh the browser and follow steps 2–4 above.
-3. To uninstall a manually managed copy, remove the View integration entry,
-   then delete only its component folder and restart Core.
-
-Use one updater per home. Suite can adopt matching files. It backs up
-and replaces differing files at paths it ships. Preserve customizations
-elsewhere. Suite retires unchanged files from the previous managed inventory
-and leaves unrelated files and edited retired copies alone.
+When upgrading an existing home, confirm the registered device names and their entity IDs, then verify permissions and reconnection before changing anything else. If a file has a local edit, resolve its ownership before installing. Never run two updaters for the same directory.

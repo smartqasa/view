@@ -22,8 +22,6 @@ SmartQasa Suite.
 - **Marketplace** — [Open SmartQasa View](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration).
   If necessary, add `https://github.com/smartqasa/view` under **Custom repositories**,
   choose **Integration**, and install **SmartQasa View**.
-- **HACS** — Open **Custom repositories**, add the same URL as an
-  **Integration**, then open **SmartQasa View** and choose **Download**.
 - **Manual** — Follow the [file installation instructions](#manual-installation).
 
 Restart Home Assistant. For a new installation, sign in as an administrator,

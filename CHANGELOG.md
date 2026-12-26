@@ -1,6 +1,17 @@
 # SmartQasa View releases
 
-## 0.13.0 · Unreleased
+## 0.13.0 · Preview
+
+**Update every provisioned tablet to View Kiosk 0.1.3-beta.5 or later before installing this preview.**
+Earlier builds cannot report Device Owner status. Their remote update and reboot
+controls will be unavailable with this integration. Keep the existing View
+integration entry and device registrations.
+
+- Group volume, display, update and maintenance settings on the device page.
+  Existing entity IDs and custom names are preserved.
+- Show Assistant volume as a reading. Show Finder and tracking controls only
+  when the device shares the corresponding features. Portal handles its own
+  screensaver delay.
 
 - Use the current app protocol for registration, live status and notifications.
   Remote commands require explicit permissions on the device.
@@ -9,10 +20,9 @@
 - Use the standard Home Assistant device and entity settings. The integration
   no longer interprets historical permission forms or screensaver commands.
 
-For a managed tablet rollout, update the Android apps before the integration.
-Confirm that a pilot tablet reports both Kiosk Mode and Device Owner, then
-review its remote permissions on the tablet. Keep the existing integration
-entry and registrations.
+After the app update, check Kiosk Mode and Device Owner on the tablet’s device
+page. To allow remote Kiosk Mode changes, review that permission on the
+tablet. The local kiosk lock and PIN stay in place.
 
 ## 0.12.0
 

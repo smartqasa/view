@@ -681,6 +681,7 @@ async def test_independent_archive_and_no_legacy_transport(release):
 
     component = release / "custom_components" / DOMAIN
     assert json.loads((component / "manifest.json").read_text())["dependencies"] == [
+        "http",
         "tag",
         "websocket_api",
     ]

@@ -22,7 +22,7 @@ def build_payload(release):
         ("volume_untrusted", 20),
         ("volume_media", None),
         ("screen_content", "unlock"),
-        ("saver_minutes", "5"),
+        ("unknown_control", "5"),
         ("volume_assistant", 10),
         ("screen_content", "Screensaver"),
         ("keep_awake", 1),

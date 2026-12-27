@@ -20,8 +20,6 @@ DISPLAY = {
     "volume_assistant": 33,
 }
 FINDER = {"find_phone", "stop_ring"}
-TIMER = {"saver_minutes", "diag_saver_minutes"}
-ASSISTANT = "volume_assistant"
 
 
 def fix():
@@ -50,7 +48,7 @@ async def test_optional_first_use_and_no_churn(lab):
     assert not (FINDER | {"tracker"}) & tablet.entities().keys()
     await tablet.subscribe(permissions=OFF)
     await send(tablet, location=None)
-    assert not (FINDER | TIMER | {"tracker", ASSISTANT}) & tablet.entities().keys()
+    assert not (FINDER | {"tracker", "volume_assistant"}) & tablet.entities().keys()
     assert tablet.state("diag_volume_assistant").state == "33"
     await send(tablet, permissions=ON, location=fix())
     ids = tablet.entities()
@@ -102,20 +100,13 @@ async def test_display_power_preserves_dashboard_wake_and_exact_content_readout(
     assert (await tablet.receipt())["data"]["command"] == "screen_on"
 
 
-async def test_timer_is_never_advertised_or_accepted(lab):
-    tablet = await lab.register("tablet")
-    await tablet.subscribe(permissions=OFF)
-    status = {**DISPLAY, "saver_minutes": 5, "last_check_in": dt_util.utcnow().isoformat()}
-    assert (await tablet.send("report", status=status))["error"]["code"] == "invalid_report"
-    assert not TIMER & tablet.entities().keys()
-
 LOCATION = {
     "mode": "off", "remote": False, "zones": False, "live": False,
     "minutes": 30, "interval": 5, "reasons": [],
 }
 
 
-async def test_populated_device_preserves_preferences_and_retires_obsolete_controls(lab):
+async def test_only_registered_platforms_manage_their_own_entities(lab):
     tablet = await lab.register("tablet")
     await tablet.subscribe(permissions=ON)
     await send(tablet, permissions=ON, location=fix())
@@ -134,27 +125,19 @@ async def test_populated_device_preserves_preferences_and_retires_obsolete_contr
     registry.async_update_entity(
         ids["diag_keep_awake"], original_name="Keep awake", hidden_by=None, name="Nighttime"
     )
-    for key, domain in (
-        ("volume_assistant", "number"),
-        ("saver_minutes", "select"),
-        ("diag_saver_minutes", "sensor"),
-    ):
-        registry.async_get_or_create(
-            domain, DOMAIN, f"{tablet.install}_{key}", config_entry=lab.view,
-            config_subentry_id=row, device_id=device, suggested_object_id=f"office_{key}",
-        )
+    unknown = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{tablet.install}_unrecognized", config_entry=lab.view,
+        config_subentry_id=row, device_id=device, suggested_object_id="office_extra",
+    )
+    registry.async_update_entity(unknown.entity_id, name="Personal label")
+    saved = registry.async_get(unknown.entity_id)
     ids = tablet.entities()
-    registry.async_update_entity(ids["diag_saver_minutes"], disabled_by=er.RegistryEntryDisabler.USER)
-    registry.async_update_entity(ids[ASSISTANT], name="Custom assistant")
     original = {k: registry.async_get(eid).id for k, eid in ids.items()}
     assert await lab.hass.config_entries.async_setup(lab.view.entry_id)
     await settle(lab.hass)
-    for key in TIMER | {ASSISTANT}:
-        assert registry.async_get(ids[key]).disabled
-        assert tablet.state(key) is None
-        assert f"{tablet.install}_{key}" not in lab.view.runtime_data.entities
-    assert registry.async_get(ids["diag_saver_minutes"]).disabled_by is er.RegistryEntryDisabler.USER
-    assert registry.async_get(ids[ASSISTANT]).name == "Custom assistant"
+    assert registry.async_get(unknown.entity_id) == saved
+    assert unknown.unique_id not in lab.view.runtime_data.entities
+    assert tablet.state("unrecognized") is None
     assert registry.async_get(ids["diag_brightness"]).hidden_by is er.RegistryEntryHider.INTEGRATION
     assert not registry.async_get(ids["diag_keep_awake"]).hidden
     registry.async_update_entity(ids["diag_brightness"], hidden_by=None)

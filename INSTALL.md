@@ -16,6 +16,8 @@ in place when updating it.
 
 ## Install the integration
 
+**Updating provisioned tablets** — Update View Kiosk first. Confirm the tablet reports Device Owner and allows remote updates. Keep the existing installation, integration entry and registration. A new enrollment QR is only for initial setup.
+
 Choose one method for your home. The integration works independently of
 SmartQasa Suite.
 

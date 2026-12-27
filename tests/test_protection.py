@@ -219,19 +219,19 @@ async def test_bad_confirmation_types_never_authorize(kiosk):
 
 
 async def test_only_supported_android_subscription_can_enable_protection(lab):
-    legacy = await lab.register("old")
-    await legacy.subscribe()
-    await legacy.report(
+    partial = await lab.register("partial")
+    await partial.subscribe()
+    await partial.report(
         display_mode="Kiosk", view_remote_maintenance=True, view_remote_updates=True
     )
-    assert "restart" in legacy.controls() and KEY not in legacy.entities()
+    assert "restart" in partial.controls() and KEY not in partial.entities()
     for data in (
         {"display_mode": "Kiosk", GRANT: True},
         {"display_mode": "Kiosk", KEY: True},
         {"display_mode": "Phone", KEY: False, GRANT: True},
     ):
-        await legacy.report(**data)
-        assert KEY not in legacy.entities()
+        await partial.report(**data)
+        assert KEY not in partial.entities()
     for client_type, platform, subscribe in (("apple", "iOS", True), ("status", "Android", False)):
         client = Client(lab, client_type, "Model", "Development")
         client.metadata["platform"] = platform

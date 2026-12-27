@@ -303,8 +303,8 @@ async def test_pre_subscription_status_and_phone_do_not_authorize_reboot(lab):
 
 
 @pytest.mark.parametrize("flag", ["maintenance", "capture", "finder", "reboot"])
-async def test_retired_registration_settings_never_become_active(lab, flag):
-    client = await lab.register("old")
+async def test_stored_flags_never_authorize_control(lab, flag):
+    client = await lab.register("untrusted")
     config = lab.hass.config_entries
     ids, device, row = client.entities(), client.device.id, client.row
     assert await config.async_unload(lab.view.entry_id)

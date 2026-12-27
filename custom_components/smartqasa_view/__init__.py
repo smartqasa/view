@@ -72,7 +72,6 @@ PLATFORMS = (
 )
 
 
-RETIRED_ENTITIES = {"volume_assistant", "saver_minutes", "diag_saver_minutes"}
 OPTIONAL_ENTITIES = {"find_phone": "button", "stop_ring": "button", "tracker": "device_tracker"}
 
 TABLET_COMMANDS = tracking.COMMANDS | {CAPTURE}
@@ -1122,6 +1121,9 @@ class Fleet:
         self._by_install = by_install
         self.entities = current
         self.notifications.prune(self)
+        # Only reconcile entity types that the loaded platforms actually own.
+        # An unknown registry row cannot create a control or change user preferences.
+        supported_keys = {key for keys, _, _ in self.platforms for key in keys}
         registry = er.async_get(self.hass)
         for item in er.async_entries_for_config_entry(registry, self.entry.entry_id):
             if item.platform != DOMAIN or item.unique_id in current:
@@ -1129,12 +1131,9 @@ class Fleet:
             # Unsupported registrations stay inert. Their registry preferences
             # belong to the user and must survive until the registration is removed.
             row = self.entry.subentries.get(item.config_subentry_id)
-            if row and item.unique_id.removeprefix(f"{row.unique_id}_") in RETIRED_ENTITIES:
-                # Retain native IDs, custom names and user opt-outs, with no active entity.
-                if not item.disabled:
-                    registry.async_update_entity(
-                        item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
-                    )
-                continue
-            if row is None or self.native(row):
+            if row is None or (
+                self.native(row)
+                and item.unique_id.startswith(f"{row.unique_id}_")
+                and item.unique_id.removeprefix(f"{row.unique_id}_") in supported_keys
+            ):
                 registry.async_remove(item.entity_id)

@@ -20,6 +20,8 @@ is optional.
 
 ## Install the integration
 
+Already using provisioned tablets? Update View Kiosk before the integration. Keep the existing registrations and check Device Owner on each tablet’s device page.
+
 Do this once per home with a Home Assistant administrator account.
 
 1. [Open SmartQasa View in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=view&category=integration).

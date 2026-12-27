@@ -363,7 +363,6 @@ async def test_location_and_diagnostics_are_independent(lab):
         {"charging": 1},
         {"volume_alarm": -1},
         {"brightness": 101},
-        {"saver_minutes": 4},
         {"view_update_status": "a" * 300},
         {"view_latest": None},
         {"screen_content": "Settings"},
@@ -436,98 +435,20 @@ async def test_phone_cancels_pending_commands_and_reentry_preserves_revocation(l
     assert client.state("restart").state == "unavailable"
 
 
-async def test_unsupported_entry_is_not_migrated_or_deleted(lab):
-    """Exercise HA's real migration hook with a 0.2.2-style shortcut under View."""
-    from types import MappingProxyType
-
-    from homeassistant.config_entries import ConfigSubentry
-    from homeassistant.setup import async_setup_component
-
-    hass = lab.hass
-    assert await async_setup_component(hass, "mobile_app", {})
-    config = hass.config_entries
-    devices = dr.async_get(hass)
-    registry = er.async_get(hass)
-    official = []
-    for device_id, app_id in (
-        ("companion", "io.homeassistant.companion.android"),
-        ("legacy", "com.smartqasa.view"),
-    ):
-        async with lab.session.post(
-            "/api/mobile_app/registrations",
-            headers={"Authorization": "Bearer " + lab.token},
-            json={
-                "app_id": app_id,
-                "app_name": "Application",
-                "app_version": "0.1.0-beta.7",
-                "device_id": device_id,
-                "device_name": "Office",
-                "manufacturer": "Google",
-                "model": "Pixel Tablet",
-                "os_name": "Android",
-                "os_version": "17",
-                "supports_encryption": False,
-                "app_data": {"push_websocket_channel": True},
-            },
-        ) as response:
-            assert response.status == 201
-            hook = (await response.json())["webhook_id"]
-        await settle(hass)
-        async with lab.session.post(
-            "/api/webhook/" + hook,
-            json={
-                "type": "register_sensor",
-                "data": {
-                    "type": "sensor",
-                    "unique_id": "battery_level",
-                    "name": "Battery level",
-                    "state": 80,
-                },
-            },
-        ) as response:
-            assert (await response.json())["success"]
-        await settle(hass)
-        entry = config.async_entry_for_domain_unique_id("mobile_app", f"{app_id}-{device_id}")
-        device = devices.async_get_device_by_identifier(("mobile_app", device_id), entry.entry_id)
-        official.append(
-            (
-                entry,
-                dict(entry.data),
-                device,
-                list(er.async_entries_for_device(registry, device.id)),
-            )
-        )
-    await lab.setup()
-    assert not lab.view.subentries
+async def test_unrecognized_entry_schema_preserves_registration_without_grants(lab):
+    tablet = await lab.register("tablet")
+    config = lab.hass.config_entries
+    saved = tablet.row
+    registry = er.async_get(lab.hass)
+    device_id = tablet.device.id
+    ids = {entry.id for entry in er.async_entries_for_device(registry, device_id)}
+    assert ids
     assert await config.async_unload(lab.view.entry_id)
-    config.async_update_entry(lab.view, version=1)
-    legacy = official[1][0]
-    old = ConfigSubentry(
-        subentry_type="registration",
-        unique_id=legacy.entry_id,
-        title="Office",
-        data=MappingProxyType({"default_title": "Office", "maintenance": True}),
-    )
-    config.async_add_subentry(lab.view, old)
-    registry.async_get_or_create(
-        "button",
-        DOMAIN,
-        legacy.entry_id + "_restart",
-        config_entry=lab.view,
-        config_subentry_id=old.subentry_id,
-        device_id=official[1][2].id,
-    )
+    config.async_update_entry(lab.view, version=lab.view.version + 1)
     assert not await config.async_setup(lab.view.entry_id)
-    await settle(hass)
-    assert lab.view.version == 1
-    assert lab.view.subentries[old.subentry_id] == old
-    assert len(er.async_entries_for_config_entry(registry, lab.view.entry_id)) == 1
-    assert len(devices.devices) == 2
-    for entry, original, device, entities in official:
-        assert config.async_get_entry(entry.entry_id).data == original
-        assert devices.async_get(device.id) == device
-        assert {e.domain for e in entities} >= {"device_tracker", "notify", "sensor"}
-        assert all(registry.async_get(e.entity_id) == e for e in entities)
+    await settle(lab.hass)
+    assert lab.view.subentries[saved.subentry_id] == saved
+    assert {entry.id for entry in er.async_entries_for_device(registry, device_id)} == ids
 
 
 async def test_disabled_diagnostic_and_disabled_device_block_commands(lab):
@@ -675,7 +596,7 @@ async def test_duplicate_enrollment_and_simultaneous_reconnect(lab):
     assert not lab.view.subentries and not dr.async_get(lab.hass).devices
 
 
-async def test_independent_archive_and_no_legacy_transport(release):
+async def test_independent_archive_has_only_native_transport(release):
     import json
 
     component = release / "custom_components" / DOMAIN

@@ -1,5 +1,15 @@
 # SmartQasa View releases
 
+## 0.13.3
+
+Update provisioned tablets to [View Kiosk 0.1.3](https://github.com/smartqasa/view-android/releases/tag/v0.1.3) or the matching Beta 8 build before upgrading the integration.
+Keep the integration entry and device registrations in place. Check Device Owner and remote update permission on the device page after updating.
+
+- Use the current device registration and permission reports for remote controls.
+- Keep personal labels and visibility choices when the available controls change.
+- Show screen capture only when the tablet can display its dashboard.
+- Use Portal to manage its idle screen. View keeps its local display preferences separate.
+
 ## 0.13.2 · Preview
 
 **Update all provisioned tablets to View Kiosk 0.1.3-beta.5 or later first.**

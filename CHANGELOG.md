@@ -1,5 +1,11 @@
 # SmartQasa View releases
 
+## 0.13.4
+
+Phone battery power now reports a power measurement in watts. Home Assistant
+can resume long-term statistics for this sensor after the update. Keep the
+existing device, sensor and statistics. There is no need to pair the phone again.
+
 ## 0.13.3
 
 Update provisioned tablets to [View Kiosk 0.1.3](https://github.com/smartqasa/view-android/releases/tag/v0.1.3) or the matching Beta 8 build before upgrading the integration.

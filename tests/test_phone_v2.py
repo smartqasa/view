@@ -111,6 +111,26 @@ async def retain(client, keys):
 
 
 @pytest.mark.asyncio
+async def test_battery_power_reports_signed_watts_on_the_same_entity(lab):
+    phone = await start(lab)
+    key = "diag_phone_battery_power"
+    entity_id = phone.entities()[key]
+    registry = er.async_get(lab.hass)
+    for watts in (-2.75, 0, 8.5):
+        await share(phone, {"phone_battery_power": watts})
+        state = phone.state(key)
+        assert state.entity_id == entity_id
+        assert registry.async_get(entity_id).unique_id == f"{phone.install}_{key}"
+        assert float(state.state) == watts
+        assert state.attributes["unit_of_measurement"] == "W"
+        assert state.attributes["device_class"] == "power"
+        assert state.attributes["state_class"] == "measurement"
+
+    await share(phone, {})
+    assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+@pytest.mark.asyncio
 async def test_current_phone_has_one_catalog_with_per_reading_consent(lab, schema):
     phone = await start(lab)
     await retain(phone, SAMPLE)

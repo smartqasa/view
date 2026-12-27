@@ -116,6 +116,8 @@ def default_precision(name):
         return 2
     if name == _TEMPERATURE:
         return 1
+    if name == "phone_battery_power":
+        return 0
     return {"ms": 0, "min": 2, "s": 2, "°C": 1}.get(extended.UNITS.get(name))
 
 
@@ -179,7 +181,10 @@ def configure(entity, name: str) -> None:
         entity._attr_device_class = SensorDeviceClass.TIMESTAMP
     elif name in extended.UNITS:
         entity._attr_native_unit_of_measurement = extended.UNITS[name]
-        if extended.UNITS[name] in ("ms", "min", "s"):
+        if name == "phone_battery_power":
+            entity._attr_device_class = SensorDeviceClass.POWER
+            entity._attr_state_class = SensorStateClass.MEASUREMENT
+        elif extended.UNITS[name] in ("ms", "min", "s"):
             entity._attr_device_class = SensorDeviceClass.DURATION
         elif extended.UNITS[name] == "°C":
             entity._attr_device_class = SensorDeviceClass.TEMPERATURE

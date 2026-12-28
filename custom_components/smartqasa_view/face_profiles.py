@@ -53,6 +53,7 @@ def enroll(msg, data, people, now):
     """Validate a complete enrollment before assigning a home-local profile ID."""
     templates = msg.get("templates")
     profiles = data["profiles"]
+    person_id = msg.get("person_id")
     if (
         msg.get("model") != MODEL
         or msg.get("consent") is not True
@@ -60,45 +61,23 @@ def enroll(msg, data, people, now):
         or not isinstance(templates, list)
         or len(templates) != 3
         or len(profiles) >= MAX_PROFILES
-        or ("person_id" in msg) == ("guest_name" in msg)
+        or not isinstance(person_id, str)
+        or person_id not in people
+        or any(item.get("person_id") == person_id for item in profiles)
     ):
         raise ValueError
     record = {
         "id": token_hex(16),
         "model": MODEL,
+        "person_id": person_id,
+        "suspended": False,
         "consented_at": now,
         "tablets": list(data["enabled"]),
         "templates": [_vector(value) for value in templates],
     }
     if msg.get("household"):
         record["household"] = True
-    if "person_id" in msg:
-        person_id = msg["person_id"]
-        if (
-            not isinstance(person_id, str)
-            or person_id not in people
-            or "expires_at" in msg
-            or any(item.get("person_id") == person_id for item in profiles)
-        ):
-            raise ValueError
-        record["person_id"] = person_id
-        record["suspended"] = False
-        name = people[person_id]
-    else:
-        name = msg["guest_name"]
-        if (
-            not isinstance(name, str)
-            or not 1 <= len(name.strip()) <= 64
-            or any(unicodedata.category(c).startswith("C") for c in name)
-        ):
-            raise ValueError
-        record["guest_name"] = name.strip()
-        if "expires_at" in msg:
-            expiry = msg["expires_at"]
-            if type(expiry) is not int or not now < expiry <= 253402300799:
-                raise ValueError
-            record["expires_at"] = expiry
-    if letter := initial(name):
+    if letter := initial(people[person_id]):
         record["initial"] = letter
     profiles.append(record)
     return record["id"]
@@ -130,7 +109,6 @@ def sync(data, install, revision):
                 for k in (
                     "id",
                     "templates",
-                    "expires_at",
                     "initial",
                     "person_entity_id",
                 )

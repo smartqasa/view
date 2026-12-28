@@ -1,7 +1,6 @@
 """Exercise face records against HA's signed View transport, with synthetic vectors."""
 
 import logging
-import time
 from pathlib import Path
 
 import pytest
@@ -13,7 +12,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from lab_tls import LabTLS
-from test_face_profiles import REQUEST
+from test_face_profiles import PEOPLE, REQUEST
 from test_managed import account, denied, result, secure_core
 
 pytestmark = pytest.mark.asyncio
@@ -24,6 +23,12 @@ async def secure(release, tmp_path, unused_tcp_port):
     tls = LabTLS(tmp_path / "tls")
     async with secure_core(release, tmp_path, unused_tcp_port, tls) as core:
         yield core
+
+
+async def setup_people(lab):
+    """Create real Home Assistant people using stable, synthetic IDs."""
+    config = {"person": [{"id": uid, "name": name} for uid, name in PEOPLE.items()]}
+    assert await async_setup_component(lab.hass, "person", config)
 
 
 async def kiosk(lab, token=None):
@@ -58,6 +63,7 @@ async def test_requires_authenticated_https(lab):
 
 
 async def test_regular_account_manages_faces_on_its_signed_kiosk(secure):
+    await setup_people(secure)
     _, token = await account(secure)
     client = await kiosk(secure, token)
     status = await request(client, "status")
@@ -69,13 +75,19 @@ async def test_regular_account_manages_faces_on_its_signed_kiosk(secure):
     assert ready["enabled"]
     saved = await request(client, "enroll", revision=ready["revision"], **REQUEST)
     assert (await sync(client))["profiles"] == [
-        {"id": saved["profile_id"], "templates": REQUEST["templates"], "initial": "G"}
+        {
+            "id": saved["profile_id"],
+            "templates": REQUEST["templates"],
+            "initial": "A",
+            "person_entity_id": "person.alex_sample",
+        }
     ]
     await request(client, "delete", profile_id=saved["profile_id"])
     assert not (await sync(client))["profiles"]
 
 
 async def test_enabling_another_tablet_cannot_expand_prior_consent(secure):
+    await setup_people(secure)
     first = await kiosk(secure)
     ready = await request(first, "enable")
     saved = await request(first, "enroll", revision=ready["revision"], **REQUEST)
@@ -85,7 +97,9 @@ async def test_enabling_another_tablet_cannot_expand_prior_consent(secure):
         await other.send("faces", action="enable", tablet_id=first.install),
         "invalid_format",
     )
-    assert not (await request(other, "enable"))["profiles"]
+    other_status = await request(other, "enable")
+    assert not other_status["profiles"]
+    assert other_status["people"] == [{"id": "second", "name": PEOPLE["second"]}]
     assert not (await sync(other))["profiles"]
     denied(
         await other.send("faces", action="delete", profile_id=saved["profile_id"]),
@@ -95,6 +109,7 @@ async def test_enabling_another_tablet_cannot_expand_prior_consent(secure):
 
 
 async def test_saved_profile_has_no_share_option_or_command(secure):
+    await setup_people(secure)
     first = await kiosk(secure)
     ready = await request(first, "enable")
     saved = await request(first, "enroll", revision=ready["revision"], **REQUEST)
@@ -120,14 +135,20 @@ async def test_saved_profile_has_no_share_option_or_command(secure):
 async def test_household_enrollment_cannot_bypass_pause_or_change_existing_grants(
     secure,
 ):
+    await setup_people(secure)
     first = await kiosk(secure)
     ready = await request(first, "enable")
     original = await request(first, "enroll", revision=ready["revision"], **REQUEST)
     saved = await request(
-        first, "enroll", revision=original["revision"], household=True, **REQUEST
+        first,
+        "enroll",
+        revision=original["revision"],
+        household=True,
+        **(REQUEST | {"person_id": "second"}),
     )
+    assert saved["people"] == []
     other = await kiosk(secure)
-    await request(other, "enable")
+    assert not (await request(other, "enable"))["people"]
     assert [p["id"] for p in (await sync(other))["profiles"]] == [saved["profile_id"]]
     before = await sync(first)
     paused = await request(first, "disable")
@@ -153,6 +174,7 @@ async def test_household_enrollment_cannot_bypass_pause_or_change_existing_grant
 async def test_switch_marks_only_explicit_remote_enable_and_never_exposes_profiles(
     secure,
 ):
+    await setup_people(secure)
     device = await kiosk(secure)
     handler = secure.view.runtime_data.faces
     # HTTPS adds the normal transport marker. The encrypted LAN reply has no envelope field.
@@ -219,6 +241,7 @@ async def test_participation_rejects_unreported_tablets_and_phones(secure):
 
 
 async def test_consent_and_delete(secure):
+    await setup_people(secure)
     first = await kiosk(secure)
     second = await kiosk(secure)
     one = await request(first, "enable")
@@ -232,7 +255,12 @@ async def test_consent_and_delete(secure):
     assert len(saved["tablets"]) == 2
     record = await sync(second)
     assert record["profiles"] == [
-        {"id": saved["profile_id"], "templates": REQUEST["templates"], "initial": "G"}
+        {
+            "id": saved["profile_id"],
+            "templates": REQUEST["templates"],
+            "initial": "A",
+            "person_entity_id": "person.alex_sample",
+        }
     ]
     assert "profiles" not in await sync(first, revision=record["revision"])
     await request(first, "delete", profile_id=saved["profile_id"])
@@ -243,6 +271,7 @@ async def test_consent_and_delete(secure):
 async def test_private_store_ack_reload_delete_and_debug_redaction(
     secure, caplog, monkeypatch
 ):
+    await setup_people(secure)
     caplog.set_level(
         logging.DEBUG, logger="homeassistant.components.websocket_api.http.connection"
     )
@@ -276,7 +305,7 @@ async def test_private_store_ack_reload_delete_and_debug_redaction(
     for path in private:
         assert path.stat().st_mode & 0o077 == 0
     for text in (caplog.text, *(path.read_text() for path in private)):
-        assert REQUEST["guest_name"] not in text
+        assert PEOPLE[REQUEST["person_id"]] not in text
         assert REQUEST["templates"][0] not in text
         assert saved["profile_id"] not in text
     manager = secure.hass.config_entries
@@ -289,18 +318,37 @@ async def test_private_store_ack_reload_delete_and_debug_redaction(
     assert all(not path.exists() for path in private)
 
 
-async def test_guest_expiry_without_next_sync(secure, monkeypatch):
+async def test_registration_only_accepts_a_home_assistant_person(secure):
     device = await kiosk(secure)
-    ready = await request(device, "enable")
-    expires = int(time.time()) + 60
-    await request(
-        device, "enroll", expires_at=expires, revision=ready["revision"], **REQUEST
+    initial = await request(device, "enable")
+    assert initial["people"] == initial["profiles"] == []
+    fields = {key: value for key, value in REQUEST.items() if key != "person_id"}
+    for extra in [{}, {"person_id": "stable"}, {"name": "Alex"}]:
+        denied(
+            await device.send(
+                "faces",
+                action="enroll",
+                revision=initial["revision"],
+                **fields,
+                **extra,
+            ),
+            "invalid_format",
+        )
+    assert await request(device, "status") == initial
+    await setup_people(secure)
+    ready = await request(device, "status")
+    assert {p["id"] for p in ready["people"]} == set(PEOPLE)
+    enrolled = await request(device, "enroll", revision=ready["revision"], **REQUEST)
+    assert enrolled["people"] == [{"id": "second", "name": PEOPLE["second"]}]
+    denied(
+        await device.send(
+            "faces", action="enroll", revision=enrolled["revision"], **REQUEST
+        ),
+        "invalid_format",
     )
-    assert (await sync(device))["profiles"][0]["expires_at"] == expires
-    monkeypatch.setattr("custom_components.smartqasa_view.faces.time", lambda: expires)
-    handler = secure.view.runtime_data.faces
-    await handler.maintain()
-    assert not handler.data["profiles"]
+    assert (await request(device, "status"))["revision"] == enrolled["revision"]
+    deleted = await request(device, "delete", profile_id=enrolled["profile_id"])
+    assert deleted["people"] == ready["people"] and not deleted["profiles"]
 
 
 async def test_person_without_account_rename_and_delete(secure):
@@ -314,10 +362,13 @@ async def test_person_without_account_rename_and_delete(secure):
     device = await kiosk(secure, token)
     ready = await request(device, "enable")
     assert {"id": person["id"], "name": "Household"} in ready["people"]
-    fields = {k: v for k, v in REQUEST.items() if k != "guest_name"}
     saved = await request(
-        device, "enroll", revision=ready["revision"], person_id=person["id"], **fields
+        device,
+        "enroll",
+        revision=ready["revision"],
+        **(REQUEST | {"person_id": person["id"]}),
     )
+    assert not saved["people"]
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("person", "person", person["id"])
     assert entity_id and entity_id.startswith("person.")

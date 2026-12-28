@@ -1,7 +1,6 @@
 """Exercise live tablet recognition over signed, disposable Home Assistant sessions."""
 
 from datetime import timedelta
-from time import time
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +11,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from test_face_lan import negotiate
 from test_face_profiles import REQUEST
-from test_faces import request, sync
+from test_faces import request, setup_people, sync
 from test_faces import secure as secure  # noqa: PLC0414 - Reuse the HTTPS fixture.
 from test_managed import denied, result
 from test_recognition_switch import registered, report
@@ -35,8 +34,6 @@ async def pair(lab, title="Office"):
 async def enroll(client, **fields):
     revision = (await request(client, "status"))["revision"]
     data = REQUEST | fields
-    if "person_id" in data:
-        del data["guest_name"]
     return (await request(client, "enroll", revision=revision, **data))["profile_id"]
 
 
@@ -85,7 +82,6 @@ async def test_person_arrival_timestamp_repeated_match_absence_and_long_gap(
             "entity_id": eid,
             "person_entity_id": entity,
             "recognized_at": now.isoformat(),
-            "kind": "person",
         }
     ]
     assert uid not in str(tablet.state(KEY).attributes)
@@ -108,16 +104,12 @@ async def test_person_arrival_timestamp_repeated_match_absence_and_long_gap(
     assert tablet.state(KEY).state != entity
 
 
-async def test_distinct_guests_later_tablet_pause_delete_and_expiry(
-    secure, monkeypatch
-):
+async def test_distinct_people_later_tablet_pause_and_delete(secure):
+    await setup_people(secure)
     events = arrivals(secure)
     office, first = await pair(secure)
     fixed = await enroll(first)
-    expiry = int(time()) + 300
-    other = await enroll(
-        first, guest_name="Guest Two", expires_at=expiry, household=True
-    )
+    other = await enroll(first, person_id="second", household=True)
     before = (await sync(first))["revision"]
     kitchen, second = await pair(secure, "Kitchen")
     active = (await sync(second))["revision"]
@@ -141,20 +133,23 @@ async def test_distinct_guests_later_tablet_pause_delete_and_expiry(
     await settle(secure.hass)
     assert len(events) == 3
     assert events[0]["entity_id"] == events[1]["entity_id"] != events[2]["entity_id"]
-    assert all(e["kind"] == "guest" and "person_entity_id" not in e for e in events)
+    assert [e["person_entity_id"] for e in events] == [
+        "person.alex_sample",
+        "person.blair_sample",
+        "person.blair_sample",
+    ]
     assert fixed not in str(events) and other not in str(events)
-    assert kitchen.state(KEY).state == office.state(KEY).state == "guest"
-    assert kitchen.state(KEY).attributes["initial"] == "G"
+    assert kitchen.state(KEY).state == office.state(KEY).state == "person.blair_sample"
+    assert kitchen.state(KEY).attributes["initial"] == "B"
     handler = secure.view.runtime_data.faces
     await handler.set_enabled(office.install, False)
     await settle(secure.hass)
     assert "recognized_at" not in office.state(KEY).attributes
-    assert kitchen.state(KEY).state == "guest"
+    assert kitchen.state(KEY).state == "person.blair_sample"
     await handler.set_enabled(office.install, True)
     await settle(secure.hass)
-    assert office.state(KEY).state != "guest"
-    monkeypatch.setattr("custom_components.smartqasa_view.faces.time", lambda: expiry)
-    await handler.maintain()
+    assert office.state(KEY).state != "person.blair_sample"
+    await request(first, "delete", profile_id=other)
     assert "recognized_at" not in kitchen.state(KEY).attributes
     current = await sync(first)
     denied(
@@ -204,7 +199,7 @@ async def test_person_permissions_missing_entity_and_removed_tablet(
     await settle(hass)
     state = tablet.state(KEY)
     assert state.state == "person" and state.attributes["initial"] == "S"
-    assert len(events) == 1 and events[0]["kind"] == "person"
+    assert len(events) == 1
     assert "person_entity_id" not in events[0]
     hass.config_entries.async_remove_subentry(secure.view, tablet.row.subentry_id)
     await settle(hass)
@@ -212,6 +207,7 @@ async def test_person_permissions_missing_entity_and_removed_tablet(
 
 
 async def test_sensor_permission_and_registration_boundaries(secure, monkeypatch):
+    await setup_people(secure)
     events = arrivals(secure)
     tablet, client = await pair(secure)
     uid = await enroll(client)
@@ -244,7 +240,7 @@ async def test_sensor_permission_and_registration_boundaries(secure, monkeypatch
     denied(await client.send("faces", **payload))
     result(await report(tablet, "on"))
     await settle(secure.hass)
-    assert tablet.state(KEY).state != "guest"
+    assert tablet.state(KEY).state != "person.alex_sample"
     await tablet.disable(KEY)
     assert (await sync(client))["recognition_entity_id"] is None
     denied(await client.send("faces", **payload))
@@ -252,6 +248,7 @@ async def test_sensor_permission_and_registration_boundaries(secure, monkeypatch
 
 
 async def test_signed_lan_accepts_only_verified_gallery_results(lab):
+    await setup_people(lab)
     events = arrivals(lab)
     tablet = await registered(lab, "Office")
     result(await report(tablet, "on"))
@@ -272,4 +269,4 @@ async def test_signed_lan_accepts_only_verified_gallery_results(lab):
     assert await call("recognize", **fields) == {"accepted": True}
     assert await call("absent") == {"accepted": True}
     await settle(lab.hass)
-    assert len(events) == 1 and tablet.state(KEY).state == "guest"
+    assert len(events) == 1 and tablet.state(KEY).state == "person.alex_sample"

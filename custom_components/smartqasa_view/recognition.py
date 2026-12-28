@@ -102,8 +102,6 @@ class LastRecognizedPerson(ViewEntity, SensorEntity):
 
     @staticmethod
     def _profile_state(profile):
-        if "guest_name" in profile:
-            return "guest"
         return profile.get("person_entity_id", "person")
 
     @callback
@@ -130,7 +128,6 @@ class LastRecognizedPerson(ViewEntity, SensorEntity):
                 "device_id": self.device_id,
                 "entity_id": self.entity_id,
                 "recognized_at": now.isoformat(),
-                "kind": "guest" if self._person == "guest" else "person",
             }
             if person := profile.get("person_entity_id"):
                 event["person_entity_id"] = person

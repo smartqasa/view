@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from test_face_profiles import REQUEST
-from test_faces import kiosk
+from test_face_profiles import PEOPLE, REQUEST
+from test_faces import kiosk, setup_people
 from test_managed import account, denied, result
 
 pytestmark = pytest.mark.asyncio
@@ -71,6 +71,7 @@ async def negotiate(device):
 
 
 async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, caplog):
+    await setup_people(lab)
     caplog.set_level(
         logging.DEBUG, logger="homeassistant.components.websocket_api.http.connection"
     )
@@ -81,7 +82,7 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     async def call(action, **kwargs):
         packet, parse = prepare({"action": action, **kwargs})
         response = await device.send("faces_lan", **packet)
-        for secret in (REQUEST["guest_name"], REQUEST["templates"][0]):
+        for secret in (PEOPLE[REQUEST["person_id"]], REQUEST["templates"][0]):
             assert secret not in str(packet) and secret not in str(response)
         return parse(response)
 
@@ -95,8 +96,14 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     enabled = await call("enable")
     assert enabled["enabled"]
     denied(await device.send("faces", action="status"))
-    saved = await call("enroll", revision=enabled["revision"], household=True, **REQUEST)
-    assert saved["profiles"][0]["name"] == REQUEST["guest_name"]
+    packet, _ = prepare(
+        {"action": "enroll", "revision": enabled["revision"], **REQUEST, "name": "Alex"}
+    )
+    denied(await device.send("faces_lan", **packet), "invalid_format")
+    saved = await call(
+        "enroll", revision=enabled["revision"], household=True, **REQUEST
+    )
+    assert saved["profiles"][0]["name"] == PEOPLE[REQUEST["person_id"]]
     assert "household" not in saved["profiles"][0]
     packet, _ = prepare(
         {
@@ -109,7 +116,12 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     denied(await device.send("faces_lan", **packet), "invalid_format")
     gallery = await call("sync", model=REQUEST["model"])
     assert gallery["profiles"] == [
-        {"id": saved["profile_id"], "initial": "G", "templates": REQUEST["templates"]}
+        {
+            "id": saved["profile_id"],
+            "initial": "A",
+            "templates": REQUEST["templates"],
+            "person_entity_id": "person.alex_sample",
+        }
     ]
     assert "profiles" not in await call(
         "sync", model=REQUEST["model"], revision=gallery["revision"]
@@ -117,7 +129,11 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     await call("delete", profile_id=saved["profile_id"])
     assert not (await call("sync", model=REQUEST["model"]))["profiles"]
     assert not (await call("disable"))["enabled"]
-    for secret in (saved["profile_id"], REQUEST["guest_name"], REQUEST["templates"][0]):
+    for secret in (
+        saved["profile_id"],
+        PEOPLE[REQUEST["person_id"]],
+        REQUEST["templates"][0],
+    ):
         assert secret not in caplog.text
 
 

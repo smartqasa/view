@@ -20,12 +20,12 @@ def vector(first):
 
 
 REQUEST = {
-    "guest_name": "Guest One",
+    "person_id": "stable",
     "consent": True,
     "model": "sface_2021dec_fp32_v1",
     "templates": [vector(1), vector(-1), vector(1)],
 }
-PEOPLE = {"stable": "A person"}
+PEOPLE = {"stable": "Alex Sample", "second": "Blair Sample"}
 
 
 def book():
@@ -39,7 +39,7 @@ def test_encryption_rejects_tamper_and_cross_home_replay():
     record = faces.seal(data, key, b"one")
     assert faces.unseal(record, key, b"one") == data
     assert faces.seal(data, key, b"one") != record
-    assert "Guest One" not in json.dumps(record)
+    assert REQUEST["person_id"] not in json.dumps(record)
     assert REQUEST["templates"][0] not in json.dumps(record)
     with pytest.raises(InvalidTag):
         faces.unseal(record, key, b"two")
@@ -53,13 +53,13 @@ def test_encryption_rejects_tamper_and_cross_home_replay():
 
 def test_only_consented_tablets_get_templates_and_never_names():
     data = book()
-    uid = faces.enroll(REQUEST | {"expires_at": 14}, data, PEOPLE, 12)
+    uid = faces.enroll(REQUEST, data, PEOPLE, 12)
     assert faces.PROFILE_ID.fullmatch(uid)
     data["enabled"].append("c")
     assert faces.sync(data, "c", None)["profiles"] == []
     assert faces.sync(data, "b", 1) == {"revision": 1}
     assert faces.sync(data, "a", None)["profiles"] == [
-        {"id": uid, "templates": REQUEST["templates"], "expires_at": 14, "initial": "G"}
+        {"id": uid, "templates": REQUEST["templates"], "initial": "A"}
     ]
     faces.revoke(data, "a")
     data["enabled"].append("a")
@@ -70,7 +70,9 @@ def test_only_consented_tablets_get_templates_and_never_names():
 def test_household_consent_only_reaches_enabled_tablets():
     data = book()
     original = faces.enroll(REQUEST | {"household": False}, data, PEOPLE, 12)
-    shared = faces.enroll(REQUEST | {"household": True}, data, PEOPLE, 12)
+    shared = faces.enroll(
+        REQUEST | {"person_id": "second", "household": True}, data, PEOPLE, 12
+    )
     assert not faces.sync(data, "c", None)["profiles"]
     data["enabled"].append("c")
     assert [p["id"] for p in faces.sync(data, "c", None)["profiles"]] == [shared]
@@ -88,19 +90,18 @@ def test_household_consent_only_reaches_enabled_tablets():
 
 def test_stable_person_link_never_stores_name_or_user_id():
     data = book()
-    msg = REQUEST.copy()
-    del msg["guest_name"]
-    msg["person_id"] = "stable"
-    faces.enroll(msg, data, PEOPLE, 12)
-    assert "A person" not in str(data)
+    faces.enroll(REQUEST, data, PEOPLE, 12)
+    assert PEOPLE["stable"] not in str(data)
     assert faces.sync(data, "b", 0)["profiles"][0]["initial"] == "A"
     assert "stable" not in str(faces.sync(data, "b", 0))
     with pytest.raises(ValueError):
-        faces.enroll(msg, data, PEOPLE, 13)
+        faces.enroll(REQUEST, data, PEOPLE, 13)
     with pytest.raises(ValueError):
-        faces.enroll(msg | {"expires_at": 24}, book(), PEOPLE, 13)
+        faces.enroll(
+            {k: v for k, v in REQUEST.items() if k != "person_id"}, book(), PEOPLE, 13
+        )
     with pytest.raises(ValueError):
-        faces.enroll(msg, book(), {"different": "A person"}, 13)
+        faces.enroll(REQUEST, book(), {"different": PEOPLE["stable"]}, 13)
     data["profiles"][0]["suspended"] = True
     assert faces.sync(data, "a", None)["profiles"] == []
 
@@ -124,12 +125,12 @@ def test_initial(name, initial):
         {"templates": [vector(1.2)] * 3},
         {"templates": ["A" * 684] * 3},
         {"templates": [vector(1)] * 4},
-        {"person_id": "stable"},
-        {"guest_name": "  "},
-        {"guest_name": "a\nb"},
-        {"guest_name": "a" * 65},
-        {"expires_at": 12},
-        {"expires_at": True},
+        {"person_id": None},
+        {"person_id": True},
+        {"person_id": []},
+        {"person_id": "person.alex_sample"},
+        {"person_id": "Alex Sample"},
+        {"person_id": ""},
         {"model": "other"},
         {"consent": 1},
         {"consent": False},

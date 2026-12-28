@@ -40,8 +40,6 @@ FIELDS = {
         "household",
         "model",
         "templates",
-        "guest_name",
-        "expires_at",
         "person_id",
     },
     "sync": {"revision", "model"},
@@ -176,12 +174,12 @@ class Faces:
     def _display(self, item, people):
         """Refresh the encrypted display hints as part of the profile revision."""
         person = item.get("person_id")
-        name = people.get(person, "") if person is not None else item["guest_name"]
+        name = people.get(person, "")
         item.pop("initial", None)
         item.pop("person_entity_id", None)
         if letter := profiles.initial(name):
             item["initial"] = letter
-        if person is None or person not in people:
+        if person not in people:
             return
         # A reused entity ID or a similar display name cannot change the link.
         hass = self.fleet.hass
@@ -279,16 +277,12 @@ class Faces:
             known.update(item["tablets"])
         for install in known - tablets.keys():
             profiles.revoke(new, install)
-        now = int(time())
         kept = []
         for item in new["profiles"]:
             person = item.get("person_id")
-            if person in deleted or (
-                "expires_at" in item and item["expires_at"] <= now
-            ):
+            if person in deleted:
                 continue
-            if person is not None:
-                item["suspended"] = person not in people
+            item["suspended"] = person not in people
             self._display(item, people)
             kept.append(item)
         new["profiles"] = kept
@@ -313,16 +307,22 @@ class Faces:
             return result
         people, tablets = self._people(), self._tablets()
         result["tablets"] = [{"id": uid, "name": tablets[uid]} for uid in enabled]
-        result["people"] = [{"id": uid, "name": name} for uid, name in people.items()]
+        # A person is enrolled once per home, even on tablets that cannot
+        # see every profile.
+        linked = {item.get("person_id") for item in self.data["profiles"]}
+        result["people"] = [
+            {"id": uid, "name": name}
+            for uid, name in people.items()
+            if uid not in linked
+        ]
         result["profiles"] = [
             {
-                "name": item["guest_name"]
-                if "guest_name" in item
-                else people.get(item["person_id"], "Unavailable person"),
-                **{k: item[k] for k in ("id", "person_id", "expires_at") if k in item},
+                "id": item["id"],
+                "person_id": item["person_id"],
+                "name": people.get(item["person_id"], "Unavailable person"),
             }
             for item in self.data["profiles"]
-            if profiles.visible(item, install)
+            if item.get("person_id") and profiles.visible(item, install)
         ]
         return result
 
@@ -373,7 +373,6 @@ class Faces:
             or not profiles.visible(profile, session.install_id)
             or profile.get("suspended")
             or profile["model"] != profiles.MODEL
-            or ("expires_at" in profile and profile["expires_at"] <= int(time()))
         ):
             raise PermissionError
         person = profile.get("person_entity_id")

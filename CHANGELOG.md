@@ -1,5 +1,16 @@
 # SmartQasa View releases
 
+## 0.14.4 · Home Assistant person enrollment preview
+
+Face enrollment now uses Home Assistant people exclusively. Compatible View
+Kiosk tablets show **Register a person** only when someone in the home
+still needs to enroll. Each person enrolls once for participating tablets.
+Existing linked profiles and tablet switches keep their settings.
+
+If an automation filters the **Person recognized** event by `kind`, remove
+that filter. The event now identifies the linked person by `person_entity_id`
+when available. The tablet's sensor ID and recognition time are unchanged.
+
 ## 0.14.3 · Face recognition preview
 
 Removed the separate command for sharing a saved face. New enrollments on
@@ -17,8 +28,8 @@ Existing profiles keep their original tablet list. With the participant's
 consent, a tablet on that list can extend sharing to all current and future
 enabled kiosks in this home. New enrollments also support that choice.
 
-The sensor records the linked person entity ID, `person` if the entity is
-unavailable, or `guest`. Each confirmed match updates `recognized_at` in UTC.
+The sensor records the linked person entity ID or `person` if the entity is
+unavailable. Each confirmed match updates `recognized_at` in UTC.
 The `smartqasa_view_person_recognized` event fires for a first match, a
 different profile, or a return after absence or a minute without a match.
 The sensor outlasts Portal's photo timeout. Home Assistant history may retain
@@ -45,8 +56,7 @@ Assistant and a registered tablet that reports Kiosk mode. Face
 personalization is off by default.
 
 - Unlock View settings with the tablet PIN. With the person's consent, link a
-  face to an existing Home Assistant person or create a View guest with an
-  optional expiry. Guests need no Home Assistant account.
+  face to an existing Home Assistant person. The person needs no login.
 - The tablet performs recognition locally. View stores encrypted numerical
   templates in Home Assistant. Only tablets enabled at enrollment receive the
   templates. Portal can display the linked person's avatar or an initial.

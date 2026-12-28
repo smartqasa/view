@@ -480,13 +480,15 @@ Standard protects the app’s drawer and exit. Android system navigation may rem
 
 On each participating View Kiosk, allow camera access and **Wake on motion**. Connect it to this home and allow status reports. In Home Assistant, open **Settings → Devices & services → SmartQasa View**, select the tablet and use **Face recognition**. The switch waits for that tablet to confirm. If the switch is unavailable, check the connection, camera permission and motion wake. Both the app and the integration need to support this switch.
 
-On one tablet, unlock View settings with the View PIN and choose **Display and sound → Face recognition → Register or manage faces**. With the person's consent, register a Home Assistant person or a guest once for all current and future participating tablets in this home. Existing enrollments keep their original permissions.
+Unlock View settings with the View PIN and open **Display and sound**. Turn on **Face recognition** to use the faces already registered in this home. To enroll someone, open **Manage faces → Register a person** and choose their Home Assistant person. This option appears only when someone still needs to enroll. If the home has no people, add a person in Home Assistant first.
+
+With the person's consent, register once for all current and future participating tablets in this home. Existing enrollments keep their original permissions.
 
 Each tablet matches locally. Only the tablet that made a match shows its Portal picture or initial. The switch exposes the tablet setting without identifying anyone. Turning it off stops matching on that tablet and keeps the profiles. **Delete a face** removes the enrollment across all tablets. A match grants no access.
 
 #### Automations and recognition history
 
-Look for **Last recognized person** on the tablet's device page. The sensor state is the linked Home Assistant person entity ID, `person` if the linked entity is unavailable, or `guest`. The attribute `recognized_at` gives the UTC time of the latest confirmed match. This records a past match. It cannot establish current presence or authenticate a user.
+Look for **Last recognized person** on the tablet's device page. The sensor state is the linked Home Assistant person entity ID or `person` if the linked entity is unavailable. The attribute `recognized_at` gives the UTC time of the latest confirmed match. This records a past match. It cannot establish current presence or authenticate a user.
 
 For a new arrival, choose an **Event** trigger in Home Assistant. Set the event type to `smartqasa_view_person_recognized` and filter by the actual sensor entity ID and person entity ID. For example, this trigger runs for a specific person at one tablet.
 

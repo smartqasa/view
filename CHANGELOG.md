@@ -1,5 +1,26 @@
 # SmartQasa View releases
 
+## 0.14.0 · Face personalization preview
+
+Keep the existing View integration and device registrations. This preview
+requires a compatible View Kiosk beta, an active HTTPS connection to Home
+Assistant and a registered tablet that reports Kiosk mode. Face
+personalization is off by default.
+
+- Unlock View settings with the tablet PIN. With the person's consent, link a
+  face to an existing Home Assistant person or create a View guest with an
+  optional expiry. Guests need no Home Assistant account.
+- The tablet performs recognition locally. View stores encrypted numerical
+  templates in Home Assistant. Only tablets enabled at enrollment receive the
+  templates. Portal can display the linked person's avatar or an initial.
+- Delete an enrollment in View settings to withdraw consent. Removing the
+  integration deletes its active records. Home Assistant backups can contain
+  both the records and their key. Restoring a backup can restore deleted
+  profiles and prior tablet permissions.
+
+Use this feature only for display personalization. Recognition cannot
+authenticate a user or grant access.
+
 ## 0.13.4
 
 Phone battery power now reports a power measurement in watts. Home Assistant

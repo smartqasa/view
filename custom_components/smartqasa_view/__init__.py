@@ -22,7 +22,16 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import slugify
 
-from . import android_auto, app_lan, camera_popup, enrollment, managed, phone, tracking
+from . import (
+    android_auto,
+    app_lan,
+    camera_popup,
+    enrollment,
+    faces,
+    managed,
+    phone,
+    tracking,
+)
 from .capture import claim
 from .controls import (
     CAPTURE,
@@ -146,6 +155,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     ):
         websocket_api.async_register_command(hass, command)
     camera_popup.register(hass)
+    faces.register(hass)
     managed.register(hass)
     await setup_resources(hass)
     return True
@@ -166,6 +176,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     entry.runtime_data = fleet = Fleet(hass, entry)
     fleet.suite = await hass.async_add_executor_job(_suite_present, Path(hass.config.config_dir))
     fleet.app_signer = await app_lan.load_signer(hass, entry)
+    await fleet.faces.setup()
     fleet.enrollment = enrollment.Enrollment(hass)
     await fleet.enrollment.setup(entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -174,11 +185,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await faces.remove(hass, entry)
     await app_lan.key_store(hass, entry).async_remove()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+    await entry.runtime_data.faces.close()
 
 
 async def async_remove_config_entry_device(hass, entry, device_entry):
@@ -210,6 +223,7 @@ class Fleet:
         self.suite = False
         self.app_signer = None
         self.managed = managed.Manager(self)
+        self.faces = faces.Faces(self)
         self.challenge_order = count(1)
         self._pending = None
         self._dirty = set()

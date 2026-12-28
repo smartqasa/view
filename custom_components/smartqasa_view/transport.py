@@ -96,6 +96,7 @@ class Session:
             else 0.0
         )
         self.camera_popup = msg.get(CAMERA_POPUP) is True
+        self.faces_until = self.one_shot_until
         self.notification_commands = msg.get(NOTIFICATION_COMMANDS) is True
         self.opened = dt_util.utcnow()
         self.tracking = {}
@@ -356,6 +357,9 @@ def challenge(hass, connection, msg):
         CAMERA_POPUP,
     ]
     features.extend((PHONE_V2, tracking.FEATURE))
+    request = current_request.get()
+    if request is not None and request.scheme == "https" and fleet.faces.data is not None:
+        features.append("faces_v1")
     result = {"nonce": nonce, "features": features, "suite": fleet.suite}
     if fleet.app_signer and app_lan.direct_local(current_request.get()):
         features.append(app_lan.FEATURE)

@@ -23,7 +23,7 @@ async def registered(lab, name):
 
 
 async def report(tablet, state, mode="Kiosk"):
-    status = dict(last_check_in=dt_util.utcnow().isoformat(), display_mode=mode)
+    status = {"last_check_in": dt_util.utcnow().isoformat(), "display_mode": mode}
     return await tablet.send("report", status=status, face_control_v1=state)
 
 

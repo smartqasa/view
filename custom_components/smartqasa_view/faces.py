@@ -34,7 +34,6 @@ FIELDS = {
     "enable": set(),
     "disable": set(),
     "delete": {"profile_id"},
-    "share": {"profile_id", "consent", "revision"},
     "enroll": {
         "revision",
         "consent",
@@ -320,7 +319,6 @@ class Faces:
                 "name": item["guest_name"]
                 if "guest_name" in item
                 else people.get(item["person_id"], "Unavailable person"),
-                "household": item.get("household") is True,
                 **{k: item[k] for k in ("id", "person_id", "expires_at") if k in item},
             }
             for item in self.data["profiles"]
@@ -435,26 +433,14 @@ class Faces:
                 self._authorize(session)
                 return self._status(session)
             new = deepcopy(self.data)
-            if action in ("delete", "share"):
+            if action == "delete":
                 uid = msg.get("profile_id")
                 if not isinstance(uid, str) or not profiles.PROFILE_ID.fullmatch(uid):
                     raise ValueError
                 profile = next((p for p in new["profiles"] if p["id"] == uid), None)
                 if profile is None or not profiles.visible(profile, install):
                     raise ValueError
-                if action == "delete":
-                    new["profiles"].remove(profile)
-                else:
-                    if (
-                        install not in profile["tablets"]
-                        or msg.get("consent") is not True
-                    ):
-                        raise ValueError
-                    if msg.get("revision") != self.data["revision"]:
-                        raise Conflict
-                    if profile.get("household") is not True:
-                        profile["household"] = True
-                        profile["consented_at"] = int(time())
+                new["profiles"].remove(profile)
             elif action == "enroll":
                 if msg.get("revision") != self.data["revision"]:
                     raise Conflict

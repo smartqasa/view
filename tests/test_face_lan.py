@@ -95,16 +95,18 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     enabled = await call("enable")
     assert enabled["enabled"]
     denied(await device.send("faces", action="status"))
-    saved = await call("enroll", revision=enabled["revision"], **REQUEST)
+    saved = await call("enroll", revision=enabled["revision"], household=True, **REQUEST)
     assert saved["profiles"][0]["name"] == REQUEST["guest_name"]
-    assert not saved["profiles"][0]["household"]
-    shared = await call(
-        "share",
-        profile_id=saved["profile_id"],
-        consent=True,
-        revision=saved["revision"],
+    assert "household" not in saved["profiles"][0]
+    packet, _ = prepare(
+        {
+            "action": "share",
+            "profile_id": saved["profile_id"],
+            "consent": True,
+            "revision": saved["revision"],
+        }
     )
-    assert shared["profiles"][0]["household"]
+    denied(await device.send("faces_lan", **packet), "invalid_format")
     gallery = await call("sync", model=REQUEST["model"])
     assert gallery["profiles"] == [
         {"id": saved["profile_id"], "initial": "G", "templates": REQUEST["templates"]}

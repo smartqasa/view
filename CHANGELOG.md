@@ -1,5 +1,11 @@
 # SmartQasa View releases
 
+## 0.14.3 · Face recognition preview
+
+Removed the separate command for sharing a saved face. New enrollments on
+compatible View tablets already cover all current and future participating
+tablets in the home. Existing profiles keep their permissions.
+
 ## 0.14.2 · Household recognition preview
 
 Compatible View Kiosk betas add a Face recognition switch and a Last

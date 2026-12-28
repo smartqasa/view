@@ -63,7 +63,7 @@ async def test_regular_account_manages_faces_on_its_signed_kiosk(secure):
     status = await request(client, "status")
     assert not status["enabled"]
     assert {"people", "tablets", "profiles"}.isdisjoint(status)
-    for action in ("enroll", "delete", "sync", "share"):
+    for action in ("enroll", "delete", "sync"):
         denied(await client.send("faces", action=action))
     ready = await request(client, "enable")
     assert ready["enabled"]
@@ -94,53 +94,27 @@ async def test_enabling_another_tablet_cannot_expand_prior_consent(secure):
     assert (await sync(first))["profiles"]
 
 
-async def test_only_original_tablet_can_extend_consent_with_a_fresh_review(secure):
+async def test_saved_profile_has_no_share_option_or_command(secure):
     first = await kiosk(secure)
     ready = await request(first, "enable")
     saved = await request(first, "enroll", revision=ready["revision"], **REQUEST)
-    assert saved["household"] and not saved["profiles"][0]["household"]
+    assert saved["household"] and "household" not in saved["profiles"][0]
     second = await kiosk(secure)
     current = await request(second, "enable")
-    fields = {
-        "profile_id": saved["profile_id"],
-        "consent": True,
-        "revision": current["revision"],
-    }
-    denied(await second.send("faces", action="share", **fields), "invalid_format")
-    for change, code in [
-        ({"consent": False}, "invalid_format"),
-        ({"consent": 1}, "invalid_format"),
-        ({"revision": True}, "invalid_format"),
-        ({"revision": saved["revision"]}, "stale_revision"),
-        ({"profile_id": "invalid"}, "invalid_format"),
-        ({"household": True}, "invalid_format"),
-    ]:
-        denied(await first.send("faces", action="share", **(fields | change)), code)
-    denied(
-        await first.send(
-            "faces", action="share", profile_id=saved["profile_id"], consent=True
-        ),
-        "stale_revision",
-    )
+    for device in (first, second):
+        denied(
+            await device.send(
+                "faces",
+                action="share",
+                profile_id=saved["profile_id"],
+                consent=True,
+                revision=current["revision"],
+            ),
+            "invalid_format",
+        )
+    assert (await request(first, "status"))["revision"] == current["revision"]
+    assert (await sync(first))["profiles"][0]["id"] == saved["profile_id"]
     assert not (await sync(second))["profiles"]
-    shared = await request(first, "share", **fields)
-    assert shared["profiles"][0]["household"]
-    assert shared["revision"] > current["revision"]
-    before = await sync(first)
-    assert before["profiles"][0]["id"] == saved["profile_id"]
-    assert before == await sync(second, revision=current["revision"])
-    third = await kiosk(secure)
-    status = await request(third, "enable")
-    assert status["profiles"] == shared["profiles"]
-    assert (await sync(third))["profiles"] == before["profiles"]
-    denied(
-        await third.send(
-            "faces", action="share", **(fields | {"revision": status["revision"]})
-        ),
-        "invalid_format",
-    )
-    await request(third, "delete", profile_id=saved["profile_id"])
-    assert not (await sync(first))["profiles"]
 
 
 async def test_household_enrollment_cannot_bypass_pause_or_change_existing_grants(
@@ -379,7 +353,6 @@ async def test_person_without_account_rename_and_delete(secure):
             "id": saved["profile_id"],
             "name": "New name",
             "person_id": person["id"],
-            "household": False,
         }
     ]
     await collection.async_delete_item(person["id"])

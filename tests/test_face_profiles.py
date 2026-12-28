@@ -67,6 +67,25 @@ def test_only_consented_tablets_get_templates_and_never_names():
     assert faces.sync(data, "b", None)["profiles"]
 
 
+def test_household_consent_only_reaches_enabled_tablets():
+    data = book()
+    original = faces.enroll(REQUEST | {"household": False}, data, PEOPLE, 12)
+    shared = faces.enroll(REQUEST | {"household": True}, data, PEOPLE, 12)
+    assert not faces.sync(data, "c", None)["profiles"]
+    data["enabled"].append("c")
+    assert [p["id"] for p in faces.sync(data, "c", None)["profiles"]] == [shared]
+    data["enabled"].remove("a")
+    assert not faces.sync(data, "a", None)["profiles"]
+    data["enabled"].append("a")
+    assert [p["id"] for p in faces.sync(data, "a", None)["profiles"]] == [
+        original,
+        shared,
+    ]
+    data["enabled"].remove("a")
+    faces.revoke(data, "a")
+    assert all("a" not in p["tablets"] for p in data["profiles"])
+
+
 def test_stable_person_link_never_stores_name_or_user_id():
     data = book()
     msg = REQUEST.copy()
@@ -114,6 +133,10 @@ def test_initial(name, initial):
         {"model": "other"},
         {"consent": 1},
         {"consent": False},
+        {"household": None},
+        {"household": 0},
+        {"household": 1},
+        {"household": "true"},
     ],
 )
 def test_invalid_enrollment_is_atomic(override):

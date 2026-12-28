@@ -22,6 +22,7 @@ from .controls import (
     CAPTURE,
     CONNECTION_DIAGNOSTICS,
     DOMAIN,
+    FACE_CONTROL,
     IMAGE,
     KIOSK_MODE,
     POWER,
@@ -122,6 +123,8 @@ class Session:
         self.protection_stamp = None
         self.protection = None
         self.schedule_change = None
+        self.face_state = None
+        self.face_change = None
         self.pending = {}
         self.closed = False
 
@@ -196,6 +199,8 @@ class Session:
                 image.clear()
         if self.schedule_change:
             self.schedule_change.finish(False)
+        if self.face_change and not self.face_change[1].done():
+            self.face_change[1].set_result(False)
         if self.protection:
             self.protection.finish(False)
         for _, timer, _ in self.pending.values():
@@ -368,6 +373,8 @@ def challenge(hass, connection, msg):
         if fleet.faces.data is not None:
             features.append(face_lan.FEATURE)
         result["apps_key"] = app_lan.public_key(fleet.app_signer)
+    if "faces_v1" in features or face_lan.FEATURE in features:
+        features.append(FACE_CONTROL)
     connection.send_result(msg["id"], result)
 
 
@@ -592,6 +599,7 @@ async def scan_tag(hass, connection, msg):
         p.Optional(tracking.FEATURE): object,
         p.Optional(SENSOR_UPDATES): object,
         p.Optional(CONNECTION_DIAGNOSTICS): object,
+        p.Optional(FACE_CONTROL): object,
         p.Optional("permissions"): object,
     }
 )
@@ -609,10 +617,19 @@ def report_status(hass, connection, msg):
             msg["id"], "invalid_report", "Invalid or out-of-order View report."
         )
         return
+    response = {}
     if session.tracking.get("zones") and tracking.FEATURE in msg:
-        connection.send_result(msg["id"], tracking.zone_config(hass, connection.user))
-    else:
-        connection.send_result(msg["id"])
+        response.update(tracking.zone_config(hass, connection.user))
+    if FACE_CONTROL in msg and (data := fleet.faces.data) is not None:
+        # Recover a missed change on reconnect. This is a cue to check the
+        # private setting, never authorization to turn on the camera.
+        install = session.install_id
+        if (
+            session.face_state == "on" and install not in data["enabled"]
+            or session.face_state == "off" and install in data.get("remote_enabled", ())
+        ):
+            response[FACE_CONTROL] = True
+    connection.send_result(msg["id"], response or None)
 
 
 @ws.websocket_command(

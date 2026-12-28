@@ -56,6 +56,7 @@ def enroll(msg, data, people, now):
     if (
         msg.get("model") != MODEL
         or msg.get("consent") is not True
+        or type(msg.get("household", False)) is not bool
         or not isinstance(templates, list)
         or len(templates) != 3
         or len(profiles) >= MAX_PROFILES
@@ -69,6 +70,8 @@ def enroll(msg, data, people, now):
         "tablets": list(data["enabled"]),
         "templates": [_vector(value) for value in templates],
     }
+    if msg.get("household"):
+        record["household"] = True
     if "person_id" in msg:
         person_id = msg["person_id"]
         if (
@@ -102,13 +105,19 @@ def enroll(msg, data, people, now):
 
 
 def revoke(data, tablet):
-    """Re-registering a tablet must not resurrect withdrawn grants."""
-    if not isinstance(tablet, str) or tablet not in data["enabled"]:
-        raise ValueError
-    data["enabled"].remove(tablet)
+    """A retired registration loses its old grants even if previously paused."""
+    if tablet in data["enabled"]:
+        data["enabled"].remove(tablet)
+    if tablet in data.get("remote_enabled", ()):
+        data["remote_enabled"].remove(tablet)
     for profile in data["profiles"]:
         if tablet in profile["tablets"]:
             profile["tablets"].remove(tablet)
+
+
+def visible(profile, install):
+    """Only an explicit grant extends consent beyond the original tablets."""
+    return profile.get("household") is True or install in profile["tablets"]
 
 
 def sync(data, install, revision):
@@ -128,7 +137,8 @@ def sync(data, install, revision):
                 if k in profile
             }
             for profile in data["profiles"]
-            if install in profile["tablets"]
+            if install in data["enabled"]
+            and visible(profile, install)
             and not profile.get("suspended")
             and profile["model"] == MODEL
         ]

@@ -8,6 +8,8 @@ import pytest
 import pytest_asyncio
 from conftest import Client, settle
 from homeassistant.components.person.const import DATA_PERSON
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from lab_tls import LabTLS
@@ -61,7 +63,7 @@ async def test_regular_account_manages_faces_on_its_signed_kiosk(secure):
     status = await request(client, "status")
     assert not status["enabled"]
     assert {"people", "tablets", "profiles"}.isdisjoint(status)
-    for action in ("enroll", "delete", "sync"):
+    for action in ("enroll", "delete", "sync", "share"):
         denied(await client.send("faces", action=action))
     ready = await request(client, "enable")
     assert ready["enabled"]
@@ -90,6 +92,156 @@ async def test_enabling_another_tablet_cannot_expand_prior_consent(secure):
         "invalid_format",
     )
     assert (await sync(first))["profiles"]
+
+
+async def test_only_original_tablet_can_extend_consent_with_a_fresh_review(secure):
+    first = await kiosk(secure)
+    ready = await request(first, "enable")
+    saved = await request(first, "enroll", revision=ready["revision"], **REQUEST)
+    assert saved["household"] and not saved["profiles"][0]["household"]
+    second = await kiosk(secure)
+    current = await request(second, "enable")
+    fields = {
+        "profile_id": saved["profile_id"],
+        "consent": True,
+        "revision": current["revision"],
+    }
+    denied(await second.send("faces", action="share", **fields), "invalid_format")
+    for change, code in [
+        ({"consent": False}, "invalid_format"),
+        ({"consent": 1}, "invalid_format"),
+        ({"revision": True}, "invalid_format"),
+        ({"revision": saved["revision"]}, "stale_revision"),
+        ({"profile_id": "invalid"}, "invalid_format"),
+        ({"household": True}, "invalid_format"),
+    ]:
+        denied(await first.send("faces", action="share", **(fields | change)), code)
+    denied(
+        await first.send(
+            "faces", action="share", profile_id=saved["profile_id"], consent=True
+        ),
+        "stale_revision",
+    )
+    assert not (await sync(second))["profiles"]
+    shared = await request(first, "share", **fields)
+    assert shared["profiles"][0]["household"]
+    assert shared["revision"] > current["revision"]
+    before = await sync(first)
+    assert before["profiles"][0]["id"] == saved["profile_id"]
+    assert before == await sync(second, revision=current["revision"])
+    third = await kiosk(secure)
+    status = await request(third, "enable")
+    assert status["profiles"] == shared["profiles"]
+    assert (await sync(third))["profiles"] == before["profiles"]
+    denied(
+        await third.send(
+            "faces", action="share", **(fields | {"revision": status["revision"]})
+        ),
+        "invalid_format",
+    )
+    await request(third, "delete", profile_id=saved["profile_id"])
+    assert not (await sync(first))["profiles"]
+
+
+async def test_household_enrollment_cannot_bypass_pause_or_change_existing_grants(
+    secure,
+):
+    first = await kiosk(secure)
+    ready = await request(first, "enable")
+    original = await request(first, "enroll", revision=ready["revision"], **REQUEST)
+    saved = await request(
+        first, "enroll", revision=original["revision"], household=True, **REQUEST
+    )
+    other = await kiosk(secure)
+    await request(other, "enable")
+    assert [p["id"] for p in (await sync(other))["profiles"]] == [saved["profile_id"]]
+    before = await sync(first)
+    paused = await request(first, "disable")
+    assert not paused["enabled"] and not paused["remote_enabled"]
+    assert paused == await request(first, "disable")
+    assert {"people", "tablets", "profiles"}.isdisjoint(paused)
+    denied(await first.send("faces", action="sync", model=REQUEST["model"]))
+    denied(await first.send("faces", action="delete", profile_id=saved["profile_id"]))
+    resumed = await request(first, "enable")
+    assert resumed == await request(first, "enable")
+    assert (await sync(first))["profiles"] == before["profiles"]
+    await request(first, "disable")
+    handler = secure.view.runtime_data.faces
+    assert first.install in handler.data["profiles"][0]["tablets"]
+    secure.hass.config_entries.async_remove_subentry(secure.view, first.row.subentry_id)
+    await settle(secure.hass)
+    await handler.maintain()
+    assert all(first.install not in p["tablets"] for p in handler.data["profiles"])
+    with pytest.raises(HomeAssistantError):
+        await handler.set_enabled(first.install, True)
+
+
+async def test_switch_marks_only_explicit_remote_enable_and_never_exposes_profiles(
+    secure,
+):
+    device = await kiosk(secure)
+    handler = secure.view.runtime_data.faces
+    # HTTPS adds the normal transport marker. The encrypted LAN reply has no envelope field.
+    off = {
+        "faces_v1": True,
+        "enabled": False,
+        "remote_enabled": False,
+        "household": True,
+    }
+    local = off | {"enabled": True}
+    remote = local | {"remote_enabled": True}
+    assert await request(device, "setting") == off
+    for install, value in [("missing", True), (device.install, 1)]:
+        with pytest.raises(HomeAssistantError):
+            await handler.set_enabled(install, value)
+    ready = await request(device, "enable")
+    saved = await request(device, "enroll", revision=ready["revision"], **REQUEST)
+    assert await request(device, "setting") == local
+    await handler.set_enabled(device.install, True)
+    marked = await request(device, "status")
+    assert marked["revision"] > saved["revision"] and marked["remote_enabled"]
+    assert await request(device, "setting") == remote
+    await handler.set_enabled(device.install, True)
+    assert marked == await request(device, "status")
+    assert not (await request(device, "enable"))["remote_enabled"]
+    assert await request(device, "setting") == local
+    await handler.set_enabled(device.install, True)
+    assert not (await request(device, "disable"))["remote_enabled"]
+    assert await request(device, "setting") == off
+    await handler.set_enabled(device.install, True)
+    assert (await sync(device))["profiles"][0]["id"] == saved["profile_id"]
+    await handler.set_enabled(device.install, False)
+    assert await request(device, "setting") == off
+    denied(await device.send("faces", action="sync", model=REQUEST["model"]))
+    await handler.set_enabled(device.install, True)
+    registry = dr.async_get(secure.hass)
+    registry.async_update_device(
+        device.device.id, disabled_by=dr.DeviceEntryDisabler.USER
+    )
+    await settle(secure.hass)
+    with pytest.raises(HomeAssistantError):
+        await handler.set_enabled(device.install, True)
+    secure.hass.config_entries.async_remove_subentry(
+        secure.view, device.row.subentry_id
+    )
+    await settle(secure.hass)
+    await handler.maintain()
+    assert device.install not in handler.data["remote_enabled"]
+    assert device.install not in handler.data["enabled"]
+
+
+async def test_participation_rejects_unreported_tablets_and_phones(secure):
+    phone = await secure.register("phone")
+    handler = secure.view.runtime_data.faces
+    with pytest.raises(HomeAssistantError):
+        await handler.set_enabled(phone.install, True)
+    await phone.subscribe()
+    await phone.report(display_mode="Phone")
+    with pytest.raises(HomeAssistantError):
+        await handler.set_enabled(phone.install, True)
+    result(await phone.open())
+    denied(await phone.send("faces", action="setting"))
+    assert handler.data["enabled"] == []
 
 
 async def test_consent_and_delete(secure):
@@ -130,6 +282,9 @@ async def test_private_store_ack_reload_delete_and_debug_redaction(
         return None
 
     monkeypatch.setattr(fleet.faces.store, "async_save", failed)
+    with pytest.raises(HomeAssistantError):
+        await fleet.faces.set_enabled(device.install, True)
+    assert not (await request(device, "setting"))["remote_enabled"]
     denied(
         await device.send(
             "faces", action="enroll", revision=ready["revision"], **REQUEST
@@ -140,6 +295,7 @@ async def test_private_store_ack_reload_delete_and_debug_redaction(
     monkeypatch.setattr(fleet.faces.store, "async_save", original)
     saved = await request(device, "enroll", revision=ready["revision"], **REQUEST)
     assert (await sync(device))["profiles"]
+    await fleet.faces.set_enabled(device.install, True)
     root = Path(secure.hass.config.path(".storage"))
     private = list(root.glob("smartqasa_view.faces.*"))
     assert len(private) == 2
@@ -152,6 +308,7 @@ async def test_private_store_ack_reload_delete_and_debug_redaction(
     manager = secure.hass.config_entries
     assert await manager.async_reload(secure.view.entry_id)
     result(await device.open())
+    assert (await request(device, "setting"))["remote_enabled"]
     assert (await sync(device))["profiles"][0]["id"] == saved["profile_id"]
     await manager.async_remove(secure.view.entry_id)
     await settle(secure.hass)
@@ -218,7 +375,12 @@ async def test_person_without_account_rename_and_delete(secure):
     assert missing["profiles"] == [expected]
     status = await request(device, "status")
     assert status["profiles"] == [
-        {"id": saved["profile_id"], "name": "New name", "person_id": person["id"]}
+        {
+            "id": saved["profile_id"],
+            "name": "New name",
+            "person_id": person["id"],
+            "household": False,
+        }
     ]
     await collection.async_delete_item(person["id"])
     assert not (await sync(device))["profiles"]

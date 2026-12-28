@@ -23,18 +23,22 @@ from homeassistant.helpers.storage import Store
 
 from . import app_lan, face_lan
 from . import face_profiles as profiles
-from .controls import DOMAIN
+from .controls import DOMAIN, RECOGNITION
 from .transport import PREFIX, fleet_for
 
 COMMAND = PREFIX + "faces"
 FEATURE = "faces_v1"
 FIELDS = {
     "status": set(),
+    "setting": set(),
     "enable": set(),
+    "disable": set(),
     "delete": {"profile_id"},
+    "share": {"profile_id", "consent", "revision"},
     "enroll": {
         "revision",
         "consent",
+        "household",
         "model",
         "templates",
         "guest_name",
@@ -42,6 +46,8 @@ FIELDS = {
         "person_id",
     },
     "sync": {"revision", "model"},
+    "recognize": {"profile_id", "revision"},
+    "absent": set(),
 }
 
 
@@ -194,7 +200,7 @@ class Faces:
             row.unique_id: row.title
             for row in self.fleet.entry.subentries.values()
             if self.fleet.native(row)
-            and row.data["platform"] == "Android"
+            and row.data.get("platform") == "Android"
             and row.data.get("phone_personal") is False
         }
 
@@ -205,7 +211,52 @@ class Faces:
             await _persist(self.keys, {"key": base64.b64encode(key).decode("ascii")})
             self.key = key
         await _persist(self.store, profiles.seal(new, self.key, self.binding))
+        changed = any(
+            self.data.get(k) != new.get(k) for k in ("enabled", "remote_enabled")
+        )
+        prior = self.data["enabled"]
         self.data = new
+        for install in prior:
+            if sensor := self.fleet.entities.get(f"{install}_{RECOGNITION}"):
+                sensor.review(new)
+        if changed:
+            self.fleet.schedule()
+
+    async def _set_enabled(self, install, enabled, *, remote=False):
+        """Pause access without withdrawing grants from a registered tablet."""
+        new = deepcopy(self.data)
+        # A legacy tablet may have paused locally while still enabled on HA.
+        # Only an explicit ON from its HA switch can override that local pause.
+        for key, add in (("enabled", enabled), ("remote_enabled", enabled and remote)):
+            if add and install not in new.get(key, ()):
+                new.setdefault(key, []).append(install)
+            elif not add and install in new.get(key, ()):
+                new[key].remove(install)
+        if new != self.data:
+            await self._save(new)
+
+    async def set_enabled(self, install: str, enabled: bool) -> None:
+        """Change participation from this installation's Home Assistant switch."""
+        async with self.lock:
+            if (
+                self.data is None
+                or type(enabled) is not bool
+                or not isinstance(install, str)
+            ):
+                raise HomeAssistantError("View face settings are unavailable.")
+            try:
+                await self._prune()
+                device = self.fleet.device(self.fleet.row(install))
+                if (
+                    self.deleted
+                    or install not in self._tablets()
+                    or not device
+                    or device.disabled
+                ):
+                    raise HomeAssistantError("View tablet is unavailable.")
+                await self._set_enabled(install, enabled, remote=True)
+            except OSError as err:
+                raise HomeAssistantError("Unable to save View face settings.") from err
 
     async def maintain(self, now=None):
         async with self.lock:
@@ -222,7 +273,12 @@ class Faces:
         tablets, people = self._tablets(), self._people()
         deleted = self.deleted.copy()
         new = deepcopy(self.data)
-        for install in set(new["enabled"]) - tablets.keys():
+        # A pause removes the registration from enabled, but its original grants
+        # must still be pruned if Home Assistant subsequently removes that tablet.
+        known = set(new["enabled"])
+        for item in new["profiles"]:
+            known.update(item["tablets"])
+        for install in known - tablets.keys():
             profiles.revoke(new, install)
         now = int(time())
         kept = []
@@ -241,10 +297,19 @@ class Faces:
             await self._save(new)
         self.deleted.difference_update(deleted)
 
+    def _setting(self, install):
+        enabled = install in self.data["enabled"]
+        return {
+            "enabled": enabled,
+            "remote_enabled": enabled
+            and install in self.data.get("remote_enabled", ()),
+            "household": True,
+        }
+
     def _status(self, session):
         install = session.install_id
         enabled = self.data["enabled"]
-        result = {"enabled": install in enabled, "revision": self.data["revision"]}
+        result = self._setting(install) | {"revision": self.data["revision"]}
         if install not in enabled:
             return result
         people, tablets = self._people(), self._tablets()
@@ -255,10 +320,11 @@ class Faces:
                 "name": item["guest_name"]
                 if "guest_name" in item
                 else people.get(item["person_id"], "Unavailable person"),
+                "household": item.get("household") is True,
                 **{k: item[k] for k in ("id", "person_id", "expires_at") if k in item},
             }
             for item in self.data["profiles"]
-            if install in item["tablets"]
+            if profiles.visible(item, install)
         ]
         return result
 
@@ -274,6 +340,50 @@ class Faces:
             or self.fleet.hass.loop.time() >= session.faces_until
         ):
             raise PermissionError
+
+    def _sensor(self, session):
+        """Resolve only the current, enabled, device-bound recognition sensor."""
+        install = session.install_id
+        sensor = self.fleet.entities.get(f"{install}_{RECOGNITION}")
+        if not sensor or not sensor.linked or sensor.device_id != session.device_id:
+            return None
+        report = self.fleet.report(self.fleet.row(install))
+        if report.face_state in ("off", "blocked") or not sensor.readable(
+            session.connection.user.permissions
+        ):
+            sensor.clear()
+            return None
+        if report.face_state != "on" or not report.kiosk or not report.admin_ready:
+            return None
+        return sensor
+
+    def _recognize(self, session, msg):
+        sensor = self._sensor(session)
+        if not sensor:
+            raise PermissionError
+        if msg["action"] == "absent":
+            sensor.absent()
+            return
+        uid = msg.get("profile_id")
+        if not isinstance(uid, str) or not profiles.PROFILE_ID.fullmatch(uid):
+            raise ValueError
+        if msg.get("revision") != self.data["revision"]:
+            raise Conflict
+        profile = next((p for p in self.data["profiles"] if p["id"] == uid), None)
+        if (
+            not profile
+            or not profiles.visible(profile, session.install_id)
+            or profile.get("suspended")
+            or profile["model"] != profiles.MODEL
+            or ("expires_at" in profile and profile["expires_at"] <= int(time()))
+        ):
+            raise PermissionError
+        person = profile.get("person_entity_id")
+        if person and not session.connection.user.permissions.check_entity(
+            person, POLICY_READ
+        ):
+            raise PermissionError
+        sensor.recognize(profile)
 
     async def request(self, session, msg):
         action = msg.get("action")
@@ -299,12 +409,19 @@ class Faces:
             session.faces_until = self.fleet.hass.loop.time() + 30
             install = session.install_id
             enabled = install in self.data["enabled"]
-            if action not in ("status", "enable") and not enabled:
+            if action == "setting":
+                return self._setting(install)
+            if action not in ("status", "enable", "disable") and not enabled:
                 raise PermissionError
+            if action in ("recognize", "absent"):
+                self._recognize(session, msg)
+                return {"accepted": True}
             if action == "sync":
                 if msg.get("model") != profiles.MODEL:
                     raise ValueError
                 result = profiles.sync(self.data, install, msg.get("revision"))
+                sensor = self._sensor(session)
+                result["recognition_entity_id"] = sensor.entity_id if sensor else None
                 permissions = session.connection.user.permissions
                 for item in result.get("profiles", ()):
                     entity = item.get("person_entity_id")
@@ -313,21 +430,31 @@ class Faces:
                 return result
             if action == "status":
                 return self._status(session)
+            if action in ("enable", "disable"):
+                await self._set_enabled(install, action == "enable")
+                self._authorize(session)
+                return self._status(session)
             new = deepcopy(self.data)
-            if action == "enable":
-                if not enabled:
-                    new["enabled"].append(install)
-            elif action == "delete":
+            if action in ("delete", "share"):
                 uid = msg.get("profile_id")
                 if not isinstance(uid, str) or not profiles.PROFILE_ID.fullmatch(uid):
                     raise ValueError
-                new["profiles"] = [
-                    item
-                    for item in new["profiles"]
-                    if item["id"] != uid or install not in item["tablets"]
-                ]
-                if new == self.data:
+                profile = next((p for p in new["profiles"] if p["id"] == uid), None)
+                if profile is None or not profiles.visible(profile, install):
                     raise ValueError
+                if action == "delete":
+                    new["profiles"].remove(profile)
+                else:
+                    if (
+                        install not in profile["tablets"]
+                        or msg.get("consent") is not True
+                    ):
+                        raise ValueError
+                    if msg.get("revision") != self.data["revision"]:
+                        raise Conflict
+                    if profile.get("household") is not True:
+                        profile["household"] = True
+                        profile["consented_at"] = int(time())
             elif action == "enroll":
                 if msg.get("revision") != self.data["revision"]:
                     raise Conflict

@@ -14,12 +14,14 @@ from .controls import (
     CONNECTION_METHODS,
     CONNECTION_SENSORS,
     DIAGNOSTICS,
+    RECOGNITION,
     SENSOR_HISTORY,
     SENSOR_TRIGGERS,
     VOLUMES,
 )
 from .entity import LastReading, ViewEntity
 from .phone import PHONE_SENSORS, configure, native_value
+from .recognition import LastRecognizedPerson
 from .telemetry import PHONE_CORE
 from .tracking import READINGS
 
@@ -31,6 +33,9 @@ _ERROR_STATES = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    entry.runtime_data.platforms.append(
+        ({RECOGNITION}, LastRecognizedPerson, async_add_entities)
+    )
     entry.runtime_data.platforms.append((READINGS, TrackingSensor, async_add_entities))
     entry.runtime_data.platforms.append(
         (CONNECTION_SENSORS, ConnectionSensor, async_add_entities)

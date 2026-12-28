@@ -1,5 +1,23 @@
 # SmartQasa View releases
 
+## 0.14.2 · Household recognition preview
+
+Compatible View Kiosk betas add a Face recognition switch and a Last
+recognized person sensor for each participating tablet. The switch waits for
+the tablet to confirm the change. Pausing recognition clears that tablet's
+last match and preserves the existing enrollment permissions.
+
+Existing profiles keep their original tablet list. With the participant's
+consent, a tablet on that list can extend sharing to all current and future
+enabled kiosks in this home. New enrollments also support that choice.
+
+The sensor records the linked person entity ID, `person` if the entity is
+unavailable, or `guest`. Each confirmed match updates `recognized_at` in UTC.
+The `smartqasa_view_person_recognized` event fires for a first match, a
+different profile, or a return after absence or a minute without a match.
+The sensor outlasts Portal's photo timeout. Home Assistant history may retain
+earlier readings. Use recognition only for personalization.
+
 ## 0.14.1 · Local face personalization preview
 
 Face personalization now works over a direct local HTTP connection on

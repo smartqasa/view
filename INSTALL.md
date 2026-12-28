@@ -476,6 +476,33 @@ Set a local PIN, check recovery and enable remote Kiosk Mode access on the table
 
 Standard protects the app’s drawer and exit. Android system navigation may remain available. On a provisioned device, Android lockdown confirms actual lock task enforcement. Device Owner is a separate diagnostic. Owner-only features remain unavailable on an unprovisioned device even if the APK supports enrollment.
 
+### Face recognition
+
+On each participating View Kiosk, allow camera access and **Wake on motion**. Connect it to this home and allow status reports. In Home Assistant, open **Settings → Devices & services → SmartQasa View**, select the tablet and use **Face recognition**. The switch waits for that tablet to confirm. If the switch is unavailable, check the connection, camera permission and motion wake. Both the app and the integration need to support this switch.
+
+On one tablet, unlock View settings with the View PIN and choose **Display and sound → Face recognition → Register or manage faces**. With the person's consent, register a Home Assistant person or a guest once for all current and future participating tablets in this home. For earlier enrollments, use **Share a saved face** on a tablet that already has access. Review and confirm consent for each person. No new photos are required.
+
+Each tablet matches locally. Only the tablet that made a match shows its Portal picture or initial. The switch exposes the tablet setting without identifying anyone. Turning it off stops matching on that tablet and keeps the profiles. **Delete a face** removes the enrollment across all tablets. A match grants no access.
+
+#### Automations and recognition history
+
+Look for **Last recognized person** on the tablet's device page. The sensor state is the linked Home Assistant person entity ID, `person` if the linked entity is unavailable, or `guest`. The attribute `recognized_at` gives the UTC time of the latest confirmed match. This records a past match. It cannot establish current presence or authenticate a user.
+
+For a new arrival, choose an **Event** trigger in Home Assistant. Set the event type to `smartqasa_view_person_recognized` and filter by the actual sensor entity ID and person entity ID. For example, this trigger runs for a specific person at one tablet.
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: smartqasa_view_person_recognized
+    event_data:
+      entity_id: sensor.hall_tablet_last_recognized_person
+      person_entity_id: person.alex
+```
+
+Continuous matches refresh the time without repeating the event. A different person, a return after two empty scans, or a match following at least one minute without a confirmed match starts a new visit. Temporary camera interruptions and missed matches can affect visit detection. **Test a match** never publishes a recognition.
+
+Portal's profile photo timeout controls only the picture. Home Assistant may record sensor and event history. If you do not want this history, exclude the tablet sensors and the event type from [Recorder](https://www.home-assistant.io/integrations/recorder/). Restrict access to entities and automations as appropriate. Turning recognition off or deleting an enrollment clears the current match, without removing existing history.
+
 ### Display and updates
 
 Use View Kiosk’s own screensaver on ordinary Home Assistant dashboards. When Portal supplies the idle timer, its settings take priority, including Never. The tablet preserves local preferences for when it returns to another dashboard.

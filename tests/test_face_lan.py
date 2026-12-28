@@ -86,12 +86,25 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
         return parse(response)
 
     assert not (await call("status"))["enabled"]
+    assert await call("setting") == {
+        "enabled": False,
+        "remote_enabled": False,
+        "household": True,
+    }
     denied(await device.send("faces", action="enable"))
     enabled = await call("enable")
     assert enabled["enabled"]
     denied(await device.send("faces", action="status"))
     saved = await call("enroll", revision=enabled["revision"], **REQUEST)
     assert saved["profiles"][0]["name"] == REQUEST["guest_name"]
+    assert not saved["profiles"][0]["household"]
+    shared = await call(
+        "share",
+        profile_id=saved["profile_id"],
+        consent=True,
+        revision=saved["revision"],
+    )
+    assert shared["profiles"][0]["household"]
     gallery = await call("sync", model=REQUEST["model"])
     assert gallery["profiles"] == [
         {"id": saved["profile_id"], "initial": "G", "templates": REQUEST["templates"]}
@@ -101,6 +114,7 @@ async def test_encrypted_messages_non_admin_registration_and_no_cleartext(lab, c
     )
     await call("delete", profile_id=saved["profile_id"])
     assert not (await call("sync", model=REQUEST["model"]))["profiles"]
+    assert not (await call("disable"))["enabled"]
     for secret in (saved["profile_id"], REQUEST["guest_name"], REQUEST["templates"][0]):
         assert secret not in caplog.text
 

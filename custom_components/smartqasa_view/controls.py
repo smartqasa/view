@@ -86,6 +86,9 @@ FINDER = {"find_phone", "stop_ring"}
 CAPTURE = "capture_dashboard"
 IMAGE = "last_dashboard"
 PROTECTION = "kiosk_protection"
+FACE_CONTROL = "face_control_v1"
+FACE_SWITCH = "face_recognition"
+RECOGNITION = "last_recognized_person"
 PROTECTION_GRANT = "view_remote_kiosk_protection"
 KIOSK_MODE = "kiosk_mode"
 DEVICE_OWNER = "view_device_owner"
@@ -186,6 +189,7 @@ class Report:
     sensor_frequency: str | None = None
     permissions: frozenset[str] = frozenset()
     admin_ready: bool = False
+    face_state: str | None = None
     image_enabled: bool = True
     # For display only. Never add these to values, which authorize live requests.
     retained: dict[str, str] = field(default_factory=dict)
@@ -232,6 +236,8 @@ class Report:
             keys |= {CAPTURE, IMAGE}
         if KIOSK_STATE <= self.known:
             keys.add(PROTECTION)
+        if FACE_CONTROL in self.capabilities:
+            keys.update((FACE_SWITCH, RECOGNITION))
         return keys | {"notify", "tracker"} | {"diag_" + name for name in self.known}
 
     def version(self, key: str) -> str | None:
@@ -272,6 +278,8 @@ class Report:
             return "finder" in self.permissions
         if not self.kiosk or not self.admin_ready:
             return False
+        if key == FACE_SWITCH:
+            return self.face_state in ("on", "off")
         if key == PROTECTION:
             return KIOSK_STATE <= self.values.keys() and self.values[PROTECTION_GRANT] == "on"
         if key == CAPTURE:

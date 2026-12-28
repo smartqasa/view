@@ -75,6 +75,7 @@ times in one spot and scan the code. Then [connect the device](#connect-a-device
 | I want to… | Where to go |
 | --- | --- |
 | Choose which [sensors](INSTALL.md#phone-sensors) to share | On the phone, open **View settings → Settings → Status and location → Phone sensors**. |
+| [Turn face recognition on or off](INSTALL.md#face-recognition) | Select the tablet in **SmartQasa View** and use **Face recognition**. |
 | [Manage one tablet](INSTALL.md#control-a-kiosk) | Open its device page under **Settings → Devices & services → SmartQasa View**. |
 | [Check the dashboard image](INSTALL.md#screen-capture) | Allow **Screen capture** on the tablet. As an administrator, request a capture on its device page and check the timestamp on **Last dashboard image**. |
 | [Send an actionable notification](INSTALL.md#companion-style-notifications) | In the automation editor, search for **Send a notification to** and choose the device’s **via View** action. |

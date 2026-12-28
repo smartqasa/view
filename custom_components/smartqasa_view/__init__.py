@@ -37,6 +37,7 @@ from .controls import (
     CAPTURE,
     CONNECTION_DIAGNOSTICS,
     DOMAIN,
+    FACE_CONTROL,
     FINDER,
     IMAGE,
     KIOSK_STATE,
@@ -503,6 +504,7 @@ class Fleet:
             admin_ready=bool(
                 connected and batch and batch.last and session.admin_stamp == batch.last
             ),
+            face_state=session.face_state if connected and self.faces.data is not None else None,
             image_enabled=image is None or image.linked,
             retained=dict(batch.retained) if batch else {},
             reading_times=batch.reading_times(
@@ -533,11 +535,21 @@ class Fleet:
             self._invalidate(row)
             if "status" in msg:
                 channel.protection_stamp = channel.admin_stamp = None
+                channel.face_state = None
         status = msg.get("status")
         selected = None
         selection_stamp = None
         sensors = None
         try:
+            if FACE_CONTROL in msg and (
+                session is not channel
+                or row.data["platform"] != "Android"
+                or session.phone_sensors
+                or not isinstance(status, dict)
+                or status.get("display_mode") != "Kiosk"
+                or msg[FACE_CONTROL] not in ("on", "off", "blocked")
+            ):
+                raise ValueError
             if SENSOR_UPDATES in msg:
                 if row.data["platform"] != "Android":
                     raise ValueError
@@ -813,6 +825,7 @@ class Fleet:
                     and batch.last >= channel.opened - timedelta(seconds=30)
                 ):
                     channel.admin_stamp = batch.last
+                    channel.face_state = msg.get(FACE_CONTROL)
                 if not channel.admin_stamp or "view_remote_updates" not in batch.values:
                     channel.grants -= {"reboot"}
             if (
@@ -871,6 +884,8 @@ class Fleet:
             )
             groups = set(data.get("control_groups", ()))
             if kiosk:
+                if session is channel and session.face_state is not None:
+                    groups.add(FACE_CONTROL)
                 if "view_remote_maintenance" in batch.values:
                     groups.add("maintenance")
                 if "dashboard_capture" in batch.values:
@@ -1022,6 +1037,13 @@ class Fleet:
         if image and (not report.capture_permitted or not button or not button.linked):
             image.clear()
         if channel := self.channels.get(install):
+            if channel.face_change:
+                desired, done = channel.face_change
+                if not done.done() and new_status and report.admin_ready:
+                    if report.face_state == desired:
+                        done.set_result(True)
+                    elif report.face_state not in ("on", "off"):
+                        done.set_result(False)
             if channel.schedule_change:
                 channel.schedule_change.observe(report, new_status)
             if channel.protection:

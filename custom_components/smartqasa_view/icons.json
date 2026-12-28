@@ -484,6 +484,9 @@
       "connection_reliability": {
         "default": "mdi:signal"
       },
+      "last_recognized_person": {
+        "default": "mdi:face-recognition"
+      },
       "last_successful_notification": {
         "default": "mdi:bell-check-outline"
       },
@@ -566,6 +569,9 @@
       }
     },
     "switch": {
+      "face_recognition": {
+        "default": "mdi:face-recognition"
+      },
       "kiosk_protection": {
         "default": "mdi:shield-lock-outline"
       },

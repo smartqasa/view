@@ -161,6 +161,9 @@
       }
     },
     "switch": {
+      "face_recognition": {
+        "name": "Face recognition"
+      },
       "live_tracking": {
         "name": "Location · Live tracking"
       },
@@ -782,6 +785,9 @@
       },
       "connection_reliability": {
         "name": "Connection · Reliability"
+      },
+      "last_recognized_person": {
+        "name": "Last recognized person"
       },
       "last_successful_notification": {
         "name": "Notifications · Last successful delivery"

@@ -10,11 +10,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .controls import KIOSK_STATE, PROTECTION, payload
+from .controls import FACE_CONTROL, FACE_SWITCH, KIOSK_STATE, PROTECTION, payload
 from .entity import ViewEntity
 from .transport import target
 
 PROTECTION_TIMEOUT = 20
+FACE_TIMEOUT = 15
 SCHEDULE_TIMEOUT = 8
 
 
@@ -35,6 +36,9 @@ async def async_setup_entry(
     entry.runtime_data.platforms.append(
         ({PROTECTION}, KioskModeSwitch, async_add_entities)
     )
+    entry.runtime_data.platforms.append(
+        ({FACE_SWITCH}, FaceRecognitionSwitch, async_add_entities)
+    )
 
 
 class ViewSwitch(ViewEntity, SwitchEntity):
@@ -49,6 +53,55 @@ class ViewSwitch(ViewEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         self.request(False)
+
+
+class FaceRecognitionSwitch(ViewSwitch):
+    """Report the actual tablet setting and request changes through private storage."""
+
+    _attr_entity_category = None
+
+    @property
+    def is_on(self):
+        return self.report.face_state == STATE_ON if self.available else None
+
+    async def async_turn_on(self, **kwargs):
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs):
+        await self._set(False)
+
+    async def _set(self, enabled):
+        if not self.linked:
+            raise HomeAssistantError("This View tablet is no longer registered.")
+        row, channel = target(self.hass, self.entry, self.row_id, self.device_id, self.key)
+        if channel.face_change:
+            raise HomeAssistantError("Wait for this tablet to confirm Face recognition.")
+        fleet = channel.fleet
+        desired = STATE_ON if enabled else "off"
+        current = fleet.report(row).face_state
+        if current == desired and (self.source_id in fleet.faces.data["enabled"]) == enabled:
+            return
+        done = self.hass.loop.create_future()
+        channel.face_change = (desired, done)
+        try:
+            await fleet.faces.set_enabled(self.source_id, enabled)
+            if channel.valid() and self.linked and current != desired:
+                # Send only a wake-up hint. The tablet reads the actual choice
+                # through its private face connection and reports back.
+                channel.connection.send_event(channel.subscription, {"kind": FACE_CONTROL})
+                async with asyncio.timeout(FACE_TIMEOUT):
+                    await done
+            self.refresh(fleet.report(row))
+            if self.linked and channel.valid() and self.is_on is enabled:
+                return
+        except TimeoutError:
+            pass
+        finally:
+            channel.face_change = None
+        raise HomeAssistantError(
+            "Home Assistant saved the setting, but View hasn't confirmed it. "
+            "Check the tablet connection, motion wake and camera permission."
+        )
 
 
 class LiveTracking(ViewSwitch):

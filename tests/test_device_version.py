@@ -68,6 +68,7 @@ async def test_only_version_on_reconnect_with_reporting_off(lab):
         "managed_app_removal",
         "managed_apps_lan_v1",
         "faces_lan_v1",
+        "face_control_v1",
     }
     proof = reporter.proof(challenge["nonce"])
     assert (await reporter.send("open", **proof, app_version="0.1.0-internal.4"))["success"]

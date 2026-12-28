@@ -17,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import current_request
 from homeassistant.util import dt as dt_util
 
-from . import app_lan, tracking
+from . import app_lan, face_lan, tracking
 from .controls import (
     CAPTURE,
     CONNECTION_DIAGNOSTICS,
@@ -84,6 +84,7 @@ class Session:
         self.device_id = device.id
         self.install_id = row.unique_id
         self.local_apps = None
+        self.local_faces = None
         self.connection = connection
         self.order = order
         self.subscription = msg["id"]
@@ -184,6 +185,7 @@ class Session:
         if self.closed:
             return
         self.closed = True
+        self.local_faces = None
         self.set_diagnostics(None)
         self.fleet.managed.detach(self)
         self.grants = frozenset()
@@ -363,6 +365,8 @@ def challenge(hass, connection, msg):
     result = {"nonce": nonce, "features": features, "suite": fleet.suite}
     if fleet.app_signer and app_lan.direct_local(current_request.get()):
         features.append(app_lan.FEATURE)
+        if fleet.faces.data is not None:
+            features.append(face_lan.FEATURE)
         result["apps_key"] = app_lan.public_key(fleet.app_signer)
     connection.send_result(msg["id"], result)
 
@@ -499,6 +503,16 @@ def open_session(hass, connection, msg):
         session.local_apps = app_lan.LocalApps(
             fleet.app_signer, device_key, nonce, install
         )
+    face_offer = {}
+    if (
+        session.one_shot_until
+        and row.data.get("phone_personal") is False
+        and fleet.app_signer
+        and fleet.faces.data is not None
+        and app_lan.direct_local(current_request.get())
+    ):
+        session.local_faces = face_lan.LocalFaces(device_key, nonce, install)
+        face_offer = session.local_faces.offer(fleet.app_signer)
     if session.subscribed:
         session.set_permissions(grants)
         if old := fleet.channels.get(install):
@@ -514,6 +528,7 @@ def open_session(hass, connection, msg):
             "install_id": install,
             "device_id": device.id,
             "features": [PROTECTION, PERMISSIONS, KIOSK_MODE],
+            **face_offer,
         },
     )
     fleet.schedule()

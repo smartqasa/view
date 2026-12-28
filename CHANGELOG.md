@@ -1,5 +1,18 @@
 # SmartQasa View releases
 
+## 0.14.1 · Local face personalization preview
+
+Face personalization now works over a direct local HTTP connection on
+compatible View Kiosk beta builds. On this route, View authenticates and
+encrypts face requests and replies separately. Existing HTTPS connections
+continue to work. Keep the integration entry and current registrations.
+
+The extra protection covers only the face messages. The rest of a plain
+HTTP connection, including Home Assistant session credentials, remains
+unencrypted. Use HTTP only on a trusted local network. Forwarded HTTP and
+public HTTP routes are excluded. Keep face personalization off unless each
+participant consents.
+
 ## 0.14.0 · Face personalization preview
 
 Keep the existing View integration and device registrations. This preview

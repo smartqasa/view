@@ -1,4 +1,4 @@
-"""PIN-unlocked View Kiosk profiles over a live, installation-bound HTTPS socket."""
+"""PIN-unlocked View Kiosk profiles over HTTPS or a protected direct LAN session."""
 
 import asyncio
 import base64
@@ -21,6 +21,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.http import current_request
 from homeassistant.helpers.storage import Store
 
+from . import app_lan, face_lan
 from . import face_profiles as profiles
 from .controls import DOMAIN
 from .transport import PREFIX, fleet_for
@@ -53,7 +54,10 @@ def _omit_faces(record):
     # Core traces received messages before validation and serialized responses
     # after dispatch. This also covers coalesced/batched messages.
     text = record.getMessage()
-    return COMMAND not in text and FEATURE not in text
+    return not any(
+        marker in text
+        for marker in (COMMAND, FEATURE, face_lan.FEATURE, "faces_signature")
+    )
 
 
 def register(hass):
@@ -61,6 +65,7 @@ def register(hass):
         "homeassistant.components.websocket_api.http.connection"
     ).addFilter(_omit_faces)
     ws.async_register_command(hass, handle)
+    ws.async_register_command(hass, handle_lan)
 
 
 def _stores(hass, entry):
@@ -347,13 +352,35 @@ class Faces:
 )
 @ws.async_response
 async def handle(hass, connection, msg):
+    await _dispatch(hass, connection, msg, lan=False)
+
+
+@ws.websocket_command(
+    {"type": PREFIX + "faces_lan", "key": object, "signature": object, "body": object}
+)
+@ws.async_response
+async def handle_lan(hass, connection, msg):
+    await _dispatch(hass, connection, msg, lan=True)
+
+
+async def _dispatch(hass, connection, msg, *, lan):
     fleet = fleet_for(hass, connection, msg)
     if fleet is None:
         return
+    session = fleet.sessions.get(connection)
     try:
-        if not secure():
+        if lan:
+            if not app_lan.direct_local(current_request.get()):
+                raise PermissionError
+            fleet.faces._authorize(session)
+            if session.local_faces is None:
+                raise PermissionError
+            fields, encrypt = session.local_faces.open(msg)
+            result = encrypt(await fleet.faces.request(session, fields))
+        elif secure():
+            result = {FEATURE: True, **await fleet.faces.request(session, msg)}
+        else:
             raise PermissionError
-        result = await fleet.faces.request(fleet.sessions.get(connection), msg)
     except PermissionError:
         connection.send_error(msg["id"], "not_authorized", "View face access denied.")
     except Conflict:
@@ -367,4 +394,4 @@ async def handle(hass, connection, msg):
             msg["id"], "unavailable", "View face profiles are unavailable."
         )
     else:
-        connection.send_result(msg["id"], {FEATURE: True, **result})
+        connection.send_result(msg["id"], result)

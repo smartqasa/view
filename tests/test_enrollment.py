@@ -153,7 +153,7 @@ async def test_offline_without_cache(lab, catalog, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("edition", ["community", "pro", "unknown", None])
+@pytest.mark.parametrize("edition", ["home", "community", "pro", "unknown", None])
 async def test_appearance_hint_is_independent_of_authorization(lab, edition):
     root = Path(lab.hass.config.config_dir)
     if edition:
@@ -168,4 +168,15 @@ async def test_appearance_hint_is_independent_of_authorization(lab, edition):
     client = Client(lab, "Installer", "Tablet", "Demo")
     await client.connect()
     result = (await client.send("challenge"))["result"]
-    assert result["suite"] is (edition in ("community", "pro"))
+    assert result["suite"] is (edition in ("home", "community", "pro"))
+
+
+@pytest.mark.asyncio
+async def test_home_marker_without_suite_package_is_not_a_suite_home(lab):
+    marker = Path(lab.hass.config.config_dir) / "www/smartqasa/portal/edition.txt"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("home")
+    await lab.setup()
+    client = Client(lab, "Installer", "Tablet", "Demo")
+    await client.connect()
+    assert (await client.send("challenge"))["result"]["suite"] is False

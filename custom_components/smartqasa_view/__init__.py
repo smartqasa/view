@@ -168,7 +168,7 @@ def _suite_present(root: Path) -> bool:
         if not (root / "smartqasa/packages/configuration.yaml").is_file():
             return False
         with (root / "www/smartqasa/portal/edition.txt").open("rb") as marker:
-            return marker.read(32).strip() in {b"community", b"pro"}
+            return marker.read(32).strip() in {b"home", b"community", b"pro"}
     except OSError:
         return False
 

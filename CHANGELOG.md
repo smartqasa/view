@@ -1,5 +1,11 @@
 # SmartQasa View releases
 
+## 0.14.5 · Suite Home compatibility preview
+
+View now recognizes Suite Home alongside Suite Pro and older Community
+installations. The registered app can display the matching startup mark.
+This appearance hint leaves registration and device permissions unchanged.
+
 ## 0.14.4 · Home Assistant person enrollment preview
 
 Face enrollment now uses Home Assistant people exclusively. Compatible View

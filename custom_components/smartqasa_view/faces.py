@@ -24,6 +24,7 @@ from homeassistant.helpers.storage import Store
 from . import app_lan, face_lan
 from . import face_profiles as profiles
 from .controls import DOMAIN, RECOGNITION
+from .face_timing import BATTERY, POWERED, REPEAT, RETURN
 from .transport import PREFIX, fleet_for
 
 COMMAND = PREFIX + "faces"
@@ -43,7 +44,7 @@ FIELDS = {
         "person_id",
     },
     "sync": {"revision", "model"},
-    "recognize": {"profile_id", "revision"},
+    "recognize": {"profile_id", "revision", "previous_match_age_ms"},
     "absent": set(),
 }
 
@@ -380,7 +381,7 @@ class Faces:
             person, POLICY_READ
         ):
             raise PermissionError
-        sensor.recognize(profile)
+        sensor.recognize(profile, msg.get("previous_match_age_ms"))
 
     async def request(self, session, msg):
         action = msg.get("action")
@@ -388,9 +389,10 @@ class Faces:
             not isinstance(action, str)
             or action not in FIELDS
             or msg.keys() - {"type", "id", "action"} - FIELDS[action]
-            or (
-                "revision" in msg
-                and (type(msg["revision"]) is not int or msg["revision"] < 0)
+            or any(
+                type(msg[key]) is not int or msg[key] < 0
+                for key in ("revision", "previous_match_age_ms")
+                if key in msg
             )
         ):
             raise ValueError
@@ -419,6 +421,14 @@ class Faces:
                 result = profiles.sync(self.data, install, msg.get("revision"))
                 sensor = self._sensor(session)
                 result["recognition_entity_id"] = sensor.entity_id if sensor else None
+                if sensor:
+                    options = self.fleet.entry.options
+                    result.update(
+                        recognition_powered_ms=POWERED.value(options) * 1000,
+                        recognition_battery_ms=BATTERY.value(options) * 1000,
+                        recognition_repeat_ms=REPEAT.value(options) * 1000,
+                        recognition_return_ms=RETURN.value(options) * 60_000,
+                    )
                 permissions = session.connection.user.permissions
                 for item in result.get("profiles", ()):
                     entity = item.get("person_entity_id")

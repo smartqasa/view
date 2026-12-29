@@ -54,10 +54,21 @@
   "options": {
     "step": {
       "init": {
-        "title": "Reading updates",
-        "description": "Last check-in shows each device's latest report. By default, other readings keep the time their value changed. Enable this if your automations need reported_at to advance for every accepted sample. This can increase history activity.",
+        "title": "Reading updates and face recognition",
+        "description": "Face recognition settings apply to all participating tablets in this home. Compatible tablets pick up changes on their next sync.",
         "data": {
-          "every_report": "Update unchanged readings on every report"
+          "every_report": "Update unchanged readings on every report",
+          "recognition_powered_seconds": "Scan interval on external power",
+          "recognition_battery_seconds": "Scan interval on battery",
+          "recognition_repeat_seconds": "Repeat report interval",
+          "recognition_return_minutes": "New visit after no match"
+        },
+        "data_description": {
+          "every_report": "Last check-in always shows the latest report. Enable this to update reported_at for unchanged readings too. This can increase history activity.",
+          "recognition_powered_seconds": "How often to recognize a face while someone is in front of a plugged-in tablet.",
+          "recognition_battery_seconds": "How often to check for activity and faces while the tablet is awake on battery.",
+          "recognition_repeat_seconds": "Minimum time between reports for the same person during a visit. A new visitor is reported immediately.",
+          "recognition_return_minutes": "Start a new visit after this long without a confirmed match. A change of person or a return after two empty scans also starts a new visit."
         }
       }
     }

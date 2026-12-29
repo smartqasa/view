@@ -10,9 +10,9 @@ from homeassistant.util import dt as dt_util
 from .controls import DOMAIN
 from .entity import ViewEntity
 from .face_profiles import visible
+from .face_timing import RETURN
 
 EVENT = f"{DOMAIN}_person_recognized"
-RETURN_GAP = timedelta(seconds=60)
 
 
 class LastRecognizedPerson(ViewEntity, SensorEntity):
@@ -109,13 +109,20 @@ class LastRecognizedPerson(ViewEntity, SensorEntity):
         self._absent = True
 
     @callback
-    def recognize(self, profile):
+    def recognize(self, profile, previous_match_age_ms=None):
         now = dt_util.utcnow()
+        return_gap = timedelta(minutes=RETURN.value(self.entry.options))
+        # A throttled tablet can confirm the same person locally between reports.
+        # That evidence affects the gap check only and never becomes sensor state.
+        recent_match = (
+            previous_match_age_ms is not None
+            and previous_match_age_ms < return_gap.total_seconds() * 1000
+        )
         arrival = (
             self._absent
             or self._profile != profile["id"]
             or self._when is None
-            or now - self._when >= RETURN_GAP
+            or (not recent_match and now - self._when >= return_gap)
         )
         self._absent = False
         self._profile = profile["id"]

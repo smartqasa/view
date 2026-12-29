@@ -486,9 +486,22 @@ With the person's consent, register once for all current and future participatin
 
 Each tablet matches locally. Only the tablet that made a match shows its Portal picture or initial. The switch exposes the tablet setting without identifying anyone. Turning it off stops matching on that tablet and keeps the profiles. **Delete a face** removes the enrollment across all tablets. A match grants no access.
 
+#### Recognition timing
+
+In Home Assistant, go to **Settings → Devices & services → SmartQasa View**. Open the integration options for **Phones and tablets**. Changes apply to all participating tablets in this home. Compatible tablets pick up new intervals on their next sync. You do not need to restart Home Assistant.
+
+| Option | Default | Range | Effect |
+| --- | --- | --- | --- |
+| Scan interval on external power | 2 seconds | 2–30 seconds | While awake, monitor motion continuously and check faces at this interval while someone is present. |
+| Scan interval on battery | 15 seconds | 5–45 seconds | Check for motion and faces together while awake. |
+| Repeat report interval | 60 seconds | 5–300 seconds | Wait this long before reporting another confirmed match for the same person during a visit. |
+| New visit after no match | 30 minutes | 1–120 minutes | Start a new visit after this long without a match, even when the tablet did not see the person leave. |
+
+These intervals do not turn on the camera or face recognition. Enable **Wake on motion**, **Check for activity while awake** and **Face recognition** in View to use the awake recognition checks.
+
 #### Automations and recognition history
 
-Look for **Last recognized person** on the tablet's device page. The sensor state is the linked Home Assistant person entity ID or `person` if the linked entity is unavailable. The attribute `recognized_at` gives the UTC time of the latest confirmed match. This records a past match. It cannot establish current presence or authenticate a user.
+Look for **Last recognized person** on the tablet's device page. The sensor state is the linked Home Assistant person entity ID or `person` if the linked entity is unavailable. The attribute `recognized_at` gives the UTC time of the latest match reported to Home Assistant. This records a past match. It cannot establish current presence or authenticate a user.
 
 For a new arrival, choose an **Event** trigger in Home Assistant. Set the event type to `smartqasa_view_person_recognized` and filter by the actual sensor entity ID and person entity ID. For example, this trigger runs for a specific person at one tablet.
 
@@ -501,7 +514,7 @@ triggers:
       person_entity_id: person.alex
 ```
 
-Continuous matches refresh the time without repeating the event. A different person, a return after two empty scans, or a match following at least one minute without a confirmed match starts a new visit. Temporary camera interruptions and missed matches can affect visit detection. **Test a match** never publishes a recognition.
+Compatible tablets report the first confirmed match immediately. During the same visit, the next confirmed match after the repeat interval updates the timestamp without repeating the event. A different person or a return after two empty scans starts a new visit immediately. The fallback timer counts from the last confirmed match on the tablet, including matches between reports. Temporary camera interruptions and missed matches can affect visit detection. **Test a match** never publishes a recognition.
 
 Portal's profile photo timeout controls only the picture. Home Assistant may record sensor and event history. If you do not want this history, exclude the tablet sensors and the event type from [Recorder](https://www.home-assistant.io/integrations/recorder/). Restrict access to entities and automations as appropriate. Turning recognition off or deleting an enrollment clears the current match, without removing existing history.
 

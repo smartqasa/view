@@ -1,5 +1,18 @@
 # SmartQasa View releases
 
+## 0.14.6 · Face recognition timing preview
+
+Set the scan intervals, repeat reporting interval and new visit timeout for
+the home in the SmartQasa View integration options. Compatible tablets apply
+changes on their next sync.
+
+By default, awake tablets on external power monitor motion continuously and
+check faces every 2 seconds while someone is present. Battery checks stay at
+15 seconds. During a visit, tablets report repeat matches at most once a
+minute. A change of person or a return after two empty scans still triggers
+an immediate report. The fallback for a new visit is now 30 minutes without
+a confirmed match. Portal controls how long the photo stays visible.
+
 ## 0.14.5 · Suite Home compatibility preview
 
 View now recognizes Suite Home alongside Suite Pro and older Community
